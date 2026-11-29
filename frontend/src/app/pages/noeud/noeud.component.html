@@ -1,0 +1,288 @@
+<div class="page">
+  @if (d(); as d) {
+    <nav class="ariane">
+      <a routerLink="/arbre">Arbre</a>
+      @for (a of d.ancetres; track a.id) { <span class="sep"></span><a [routerLink]="['/noeud', a.id]" [queryParams]="ongletQP()">{{ a.code }} {{ a.libelle }}</a> }
+    </nav>
+    <div class="entete-page">
+      <div>
+        <div class="surtitre"><span class="num">{{ d.noeud.code }}</span>{{ d.noeud.niveau }} · {{ d.noeud.statut | libelle }}</div>
+        <h1>{{ d.noeud.libelle }}</h1>
+        <div class="barre-degrade"></div>
+        @if (d.modelePhasage) { <div class="sous-titre">Modèle {{ d.modelePhasage }} @if (d.uniteOrg) { · {{ d.uniteOrg }} }</div> }
+        @else if (d.uniteOrg) { <div class="sous-titre">{{ d.uniteOrg }}</div> }
+      </div>
+      <div class="actions">
+        @if (peut('CREER_NOEUD') && !d.noeud.porteSaisie) { <button class="btn" (click)="creation.set(true)">Ajouter un(e) {{ nomNiveauEnfant() }}</button> }
+        @if (d.noeud.porteSaisie && peut('SAISIR_AVANCEMENT')) { <a class="btn secondaire" [routerLink]="['/saisies/avancement', d.noeud.id]">Saisir l'avancement</a> }
+        @if (d.noeud.porteSaisie && peut('SAISIR_DECAISSEMENT')) { <a class="btn secondaire" [routerLink]="['/saisies/decaissement', d.noeud.id]">Saisir les décaissements</a> }
+      </div>
+    </div>
+
+    @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
+    @if (info()) { <div class="message succes">{{ info() }}</div> }
+    @if (!complet) { <div class="message">Vue ascendante : ce nœud est au-dessus de votre périmètre. Vous voyez ses consolidations, pas son détail.</div> }
+
+    <seap-kpis [c]="d.noeud.conso" />
+
+    @if (complet) {
+    <div class="barre-onglets">
+    <div class="onglets">
+      <button [class.actif]="onglet() === 'synthese'" (click)="ouvrir('synthese')">Synthèse</button>
+      <button [class.actif]="onglet() === 'planification'" (click)="ouvrir('planification')">Planification</button>
+      <button [class.actif]="onglet() === 'gouvernance'" (click)="ouvrir('gouvernance')">Gouvernance @if (d.noeud.conso?.tauxRegularite != null) { ({{ d.noeud.conso!.tauxRegularite | pct:0 }}) }</button>
+      <button [class.actif]="onglet() === 'livrables'" (click)="ouvrir('livrables')">Livrables @if (d.noeud.conso?.nbLivrables) { ({{ d.noeud.conso!.nbLivrablesValides }}/{{ d.noeud.conso!.nbLivrables }}) }</button>
+      @if (d.noeud.porteSaisie && (peut('LIRE_SAISIES') || peut('SAISIR_AVANCEMENT') || peut('SAISIR_DECAISSEMENT'))) {
+        <button [class.actif]="onglet() === 'saisies'" (click)="ouvrir('saisies')">Saisies de la période</button>
+      }
+      <button [class.actif]="onglet() === 'acteurs'" (click)="ouvrir('acteurs')">Acteurs ({{ d.acteurs.length }})</button>
+      <button [class.actif]="onglet() === 'historique'" (click)="ouvrir('historique')">Historique</button>
+    </div>
+    <div class="nav-arbre">
+      <button type="button" [disabled]="!parent()" (click)="monter()"
+              [title]="parent() ? 'Remonter à ' + parent()!.code + ' ' + parent()!.libelle + ' (Alt + ↑)' : 'Pas de niveau supérieur'"
+              [attr.aria-label]="'Remonter au niveau supérieur'">↑</button>
+      <button type="button" [disabled]="!d.enfants.length" (click)="descendre()" [attr.aria-expanded]="menuEnfants()"
+              [title]="d.enfants.length ? 'Descendre vers un sous-élément (Alt + ↓)' : 'Pas de sous-élément'"
+              [attr.aria-label]="'Descendre vers un sous-élément'">↓</button>
+      @if (menuEnfants()) {
+        <div class="menu-enfants" role="menu">
+          <div class="tete">Descendre vers · onglet conservé</div>
+          @for (e of d.enfants; track e.id) {
+            <button type="button" role="menuitem" (click)="aller(e.id)"><span class="code">{{ e.code }}</span><span>{{ e.libelle }}</span></button>
+          }
+        </div>
+      }
+    </div>
+    </div>
+    }
+
+    <!-- ============================== Synthèse -->
+    @if (onglet() === 'synthese' || !complet) {
+      <div class="grille-2">
+        <div class="section">
+          @if (!d.noeud.porteSaisie) {
+            <h3>Décomposition</h3>
+            <seap-table-noeuds [noeuds]="d.enfants" [titre]="nomNiveauEnfant()" [vide]="'Aucun(e) ' + nomNiveauEnfant() + ' pour l\'instant.'" />
+          } @else {
+            <h3>Phases : poids (largeur) et achèvement (remplissage)</h3>
+            <div class="phases-barre">
+              @for (p of d.phases; track p.id) {
+                <div [style.width.%]="p.poids" [title]="p.code + ' · ' + p.libelle + ' · ' + p.poids + ' %'"><b>{{ p.code }} · {{ p.poids }} %</b></div>
+              }
+            </div>
+            <dl class="lecture">
+              <dt>Budget de référence</dt><dd>{{ d.noeud.conso?.budgetReference | montant:true:true }}</dd>
+              <dt>Engagé · liquidé · payé (cumul)</dt><dd>{{ d.noeud.conso?.montantEngage | montant }} · {{ d.noeud.conso?.montantLiquide | montant }} · {{ d.noeud.conso?.montantPaye | montant }}</dd>
+              <dt>Période prévue</dt><dd>{{ d.noeud.debutPrevu | date:'d MMM y' }} → {{ d.noeud.finPrevue | date:'d MMM y' }}</dd>
+            </dl>
+          }
+          @if (d.description) { <h3 style="margin-top:24px">Description</h3><p>{{ d.description }}</p> }
+        </div>
+        <div class="section">
+          <h3>Courbe en S</h3>
+          <seap-courbe-s [historique]="hist()" />
+        </div>
+      </div>
+    }
+
+    <!-- ============================== Planification -->
+    @if (onglet() === 'planification' && complet) {
+      @if (!peut('PLANIFIER')) { <div class="message">Lecture seule : la planification relève du responsable de ce nœud.</div> }
+      @if (d.noeud.statut !== 'BROUILLON') { <div class="message attention">La planification est validée (référence de base). Toute modification de poids ou de budget exige un motif et reste tracée.</div> }
+
+      @if (!d.noeud.porteSaisie) {
+        <div class="section">
+          <h3>Poids stratégiques des {{ nomNiveauEnfant() }}s</h3>
+          <p class="discret petit">L'APP de ce nœud est la moyenne des APP de ses enfants pondérée par ces poids (les montants, eux, s'additionnent).</p>
+          <table class="tableau">
+            <thead><tr><th>Élément</th><th class="num">Poids</th><th class="num">Part</th></tr></thead>
+            <tbody>
+              @for (e of d.enfants; track e.id) {
+                <tr><td>{{ e.code }} · {{ e.libelle }}</td>
+                  <td class="num"><input class="mini" type="number" min="0" step="any" [(ngModel)]="poidsEnfants[e.id]" [disabled]="!peut('PLANIFIER')"></td>
+                  <td class="num">{{ partPoids(e.id) | pct }}</td></tr>
+              }
+            </tbody>
+          </table>
+          @if (peut('PLANIFIER') && d.enfants.length) {
+            <div class="actions" style="margin-top:12px">
+              @if (d.noeud.statut !== 'BROUILLON') { <input style="max-width:360px" placeholder="Motif de la révision" [(ngModel)]="motif"> }
+              <button class="btn" (click)="enregistrerPoids()">Enregistrer les poids</button>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="section">
+          <h3>Phases <small class="discret">(somme : {{ sommePhases() }} %)</small></h3>
+          <table class="tableau">
+            <thead><tr><th>Phase</th><th class="num">Poids (%)</th><th>Début prévu</th><th>Fin prévue</th></tr></thead>
+            <tbody>
+              @for (p of phasesEdit; track p.id) {
+                <tr><td><strong>{{ p.code }}</strong> {{ p.libelle }}</td>
+                  <td class="num"><input class="mini" type="number" min="0" max="100" step="any" [(ngModel)]="p.poids" [disabled]="!peut('PLANIFIER')"></td>
+                  <td><input class="mini-date" type="date" [(ngModel)]="p.debutPrevu" [disabled]="!peut('PLANIFIER')"></td>
+                  <td><input class="mini-date" type="date" [(ngModel)]="p.finPrevue" [disabled]="!peut('PLANIFIER')"></td></tr>
+              }
+            </tbody>
+          </table>
+          @if (peut('PLANIFIER')) {
+            <div class="actions" style="margin-top:12px">
+              @if (d.noeud.statut !== 'BROUILLON') { <input style="max-width:360px" placeholder="Motif de la révision" [(ngModel)]="motif"> }
+              <button class="btn" (click)="enregistrerPhases()" [disabled]="sommePhases() !== 100">Enregistrer les phases</button>
+              @if (sommePhases() !== 100) { <span class="petit" style="color:var(--critique)">La somme doit faire 100 %.</span> }
+            </div>
+          }
+        </div>
+
+        <div class="section">
+          <h3>Jalons</h3>
+          <p class="discret petit">Après la planification, l'achèvement d'une phase découpée en jalons est la somme des poids des jalons franchis et validés : la mesure devient vérifiable.</p>
+          @for (ph of d.phases; track ph.id) {
+            <div class="bloc-phase">
+              <div class="tete-phase"><h4>{{ ph.code }} · {{ ph.libelle }}</h4>
+                @if (ph.jalons.length) { <small [style.color]="sommeJalons(ph) === 100 ? 'var(--ok)' : 'var(--vigilance)'">{{ sommeJalons(ph) | pct:2 }} réparti(s)</small> }
+                @else { <small class="discret">achèvement estimé (pas de jalon)</small> }</div>
+              @for (j of ph.jalons; track j.id) {
+                <div class="jalon"><span class="poids">{{ j.poidsDansPhase | pct:2 }}</span><span style="flex:1">{{ j.libelle }}</span>
+                  <small class="discret">{{ j.datePrevue | date:'d MMM y' }}</small>@if (j.preuveRequise) { <small class="tres-discret">preuve requise</small> }
+                  @if (peut('PLANIFIER')) { <button class="btn lien petit" (click)="supprimerJalon(j.id)">retirer</button> }</div>
+              }
+              @if (peut('PLANIFIER') && nouveauJalon[ph.id]) {
+                <div class="actions" style="margin-top:8px">
+                  <input style="max-width:260px" placeholder="Libellé du jalon" [(ngModel)]="nouveauJalon[ph.id].libelle">
+                  <input class="mini" type="number" placeholder="poids %" [(ngModel)]="nouveauJalon[ph.id].poidsDansPhase">
+                  <input class="mini-date" type="date" [(ngModel)]="nouveauJalon[ph.id].datePrevue">
+                  <button class="btn secondaire petit" (click)="ajouterJalon(ph.id)" [disabled]="!nouveauJalon[ph.id].libelle || !nouveauJalon[ph.id].poidsDansPhase">Ajouter</button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="section">
+          <h3>Budget</h3>
+          <table class="tableau">
+            <thead><tr><th>Exercice</th><th>Ligne</th><th>Source</th><th class="num">Initial</th><th class="num">Révisé</th><th></th></tr></thead>
+            <tbody>
+              @for (b of d.budget; track b.id) {
+                <tr><td>{{ b.exercice }}</td><td>{{ b.libelle }}</td><td>{{ b.sourceFinancement }}</td>
+                  <td class="num">{{ b.montantInitial | montant:true }}</td>
+                  <td class="num nowrap">@if (peut('PLANIFIER')) { <input #rev style="width:150px;text-align:right" type="number" [value]="b.montantRevise"> <button class="btn lien petit" (click)="reviserBudget(b.id, rev.value)">réviser</button> } @else { {{ b.montantRevise | montant:true }} }</td>
+                  <td class="nowrap">@if (peut('PLANIFIER')) {
+                    @if (d.noeud.statut === 'BROUILLON') { · <button class="btn lien petit" (click)="supprimerBudget(b.id)">supprimer</button> } }</td></tr>
+              }
+              @if (!d.budget.length) { <tr><td colspan="6" class="discret">Aucune ligne budgétaire.</td></tr> }
+            </tbody>
+          </table>
+          @if (peut('PLANIFIER')) {
+            <div class="actions" style="margin-top:12px">
+              <input class="mini" type="number" [(ngModel)]="nouveauBudget.exercice">
+              <input style="max-width:220px" placeholder="Libellé" [(ngModel)]="nouveauBudget.libelle">
+              <input style="max-width:200px" placeholder="Source de financement" [(ngModel)]="nouveauBudget.sourceFinancement">
+              <input style="max-width:180px" type="number" placeholder="Montant ({{ session.devise() }})" [(ngModel)]="nouveauBudget.montantInitial">
+              <button class="btn secondaire petit" (click)="ajouterBudget()" [disabled]="!nouveauBudget.libelle || !nouveauBudget.montantInitial">Ajouter</button>
+            </div>
+          }
+        </div>
+      }
+
+      @if (peut('PLANIFIER')) {
+        @if (d.noeud.statut === 'BROUILLON') {
+          @if (phasesModifiees()) { <div class="message attention">Les poids ou dates des phases ont été modifiés mais pas enregistrés : cliquez d'abord sur « Enregistrer les phases ».</div> }
+          @if (d.blocagesPlanification.length) {
+            <div class="message attention">
+              <strong>Avant de valider la planification :</strong>
+              <ul class="blocages">@for (b of d.blocagesPlanification; track b) { <li>{{ b }}</li> }</ul>
+            </div>
+          }
+        }
+        @if (erreurAction()) { <div class="message erreur">{{ erreurAction() }}</div> }
+        @if (infoAction()) { <div class="message succes">{{ infoAction() }}</div> }
+        <div class="section actions">
+          @if (d.noeud.statut === 'BROUILLON') { <button class="btn ok" [disabled]="enCours() || d.blocagesPlanification.length > 0 || phasesModifiees()" (click)="changerStatut('PLANIFIE')">{{ enCours() ? 'Validation…' : 'Valider la planification (référence de base)' }}</button> }
+          @if (d.noeud.statut === 'PLANIFIE') { <button class="btn" (click)="changerStatut('EN_COURS')">Démarrer l'exécution</button> }
+          @if (d.noeud.statut === 'EN_COURS') { <button class="btn secondaire" (click)="changerStatut('CLOS')">Clore</button> }
+          @if (d.noeud.statut === 'CLOS') {
+            <div class="rouvrir">
+              <label for="motif-reouverture">Motif de la réouverture (obligatoire, tracé dans le journal d'audit)</label>
+              <div class="ligne">
+                <input id="motif-reouverture" [(ngModel)]="motifReouverture" placeholder="Ex. : réserves à lever après la réception provisoire" maxlength="500">
+                <button class="btn" [disabled]="enCours() || !motifReouverture.trim()" (click)="rouvrir()">{{ enCours() ? 'Réouverture…' : 'Rouvrir' }}</button>
+              </div>
+            </div>
+          }
+          @if (d.noeud.statut === 'BROUILLON' && peut('CREER_NOEUD')) { <button class="btn danger" (click)="supprimer()">Supprimer</button> }
+        </div>
+      }
+    }
+
+    <!-- ============================== Saisies -->
+    @if (onglet() === 'saisies' && complet) {
+      <div class="grille-2-egal">
+        <div class="section">
+          <h3>Avancement physique</h3>
+          @if (av(); as a) {
+            <p><span class="pastille" [class]="a.statut">{{ a.statut | libelle }}</span> @if (a.agent) { <small class="discret">par {{ a.agent }} · version {{ a.version }}</small> }</p>
+            <table class="tableau"><tbody>
+              @for (p of a.phases; track p.phaseId) { <tr><td>{{ p.code }} · {{ p.libelle }}</td><td class="num">{{ p.poids }} %</td><td class="num">{{ p.taux | pct }}</td></tr> }
+              <tr><td><strong>APP déclaré</strong></td><td></td><td class="num"><strong>{{ a.appDeclare | pct }}</strong></td></tr>
+            </tbody></table>
+            @for (pc of a.pieces; track pc.id) { <div class="petit"><button class="btn lien petit" (click)="ouvrirPiece(pc.id)">📎 {{ pc.nomFichier }}</button></div> }
+            @if (a.statut === 'VALIDEE' && a.id && peut('CONTESTER')) { <button class="btn secondaire petit" style="margin-top:10px" (click)="contester('AVANCEMENT', a.id)">Contester après vérification terrain</button> }
+          } @else { <div class="vide">Aucune saisie visible.</div> }
+        </div>
+        <div class="section">
+          <h3>Décaissements</h3>
+          @if (dec(); as x) {
+            <seap-deblocage [d]="x.deblocage" />
+            @for (dd of x.declarations; track dd.id) {
+              <div class="carte" style="margin-bottom:10px">
+                <p><span class="pastille" [class]="dd.statut">{{ dd.statut | libelle }}</span> <small class="discret">{{ dd.ligneBudget }} · {{ dd.agent }}</small></p>
+                <div class="petit">Engagé {{ dd.montantEngage | montant:true }} · liquidé {{ dd.montantLiquide | montant:true }} · <strong>payé {{ dd.montantPaye | montant:true }}</strong></div>
+                @if (dd.referenceComptable) { <div class="petit discret">Réf. {{ dd.referenceComptable }}</div> }
+                @if (dd.statut === 'VALIDEE' && peut('CONTESTER')) { <button class="btn secondaire petit" style="margin-top:8px" (click)="contester('DECAISSEMENT', dd.id)">Contester</button> }
+              </div>
+            }
+            @if (!x.declarations.length) { <div class="vide">Aucun décaissement déclaré pour la période.</div> }
+          } @else { <div class="vide">Aucune saisie visible.</div> }
+        </div>
+      </div>
+    }
+
+    <!-- ============================== Acteurs -->
+    @if (onglet() === 'acteurs' && complet) {
+      <table class="tableau">
+        <thead><tr><th>Rôle</th><th>Personne</th><th>Origine</th></tr></thead>
+        <tbody>
+          @for (a of d.acteurs; track $index) { <tr><td>{{ a.roleLibelle }}</td><td>{{ a.nom }}</td><td class="discret">{{ a.herite ? 'hérité d\'un niveau supérieur' : 'affecté sur ce nœud' }}</td></tr> }
+          @if (!d.acteurs.length) { <tr><td colspan="3" class="discret">Personne n'est affecté à ce nœud.</td></tr> }
+        </tbody>
+      </table>
+      <p class="petit discret" style="margin-top:12px">Vos rôles ici : {{ d.roles.length ? d.roles.join(', ') : 'aucun' }}. Les affectations sont gérées par l'administrateur des accès.</p>
+    }
+
+    <!-- ============================== Gouvernance et livrables (v0.2) -->
+    @if (onglet() === 'gouvernance' && complet) { <seap-gouvernance-noeud [noeudId]="d.noeud.id" [periodeId]="session.periodeId()" /> }
+    @if (onglet() === 'livrables' && complet) { <seap-livrables-noeud [noeudId]="d.noeud.id" /> }
+
+    <!-- ============================== Historique -->
+    @if (onglet() === 'historique' && complet) {
+      <seap-courbe-s [historique]="hist()" />
+      <table class="tableau" style="margin-top:16px">
+        <thead><tr><th>Période</th><th class="num">APP</th><th class="num">Prévu</th><th class="num">TCB</th><th class="num">IEB</th><th class="num">Consommé</th><th class="num">Régularité</th><th class="num">Livrables</th><th></th></tr></thead>
+        <tbody>
+          @for (h of hist(); track h.periodeId) {
+            <tr><td>{{ h.periode }}</td><td class="num">{{ h.app | pct }}</td><td class="num">{{ h.appPrevu | pct }}</td><td class="num">{{ h.tcb | pct }}</td>
+              <td class="num">{{ h.ieb | ieb }}</td><td class="num">{{ h.montantConsomme | montant }}</td>
+              <td class="num">{{ h.tauxRegularite | pct:0 }}</td><td class="num">{{ h.tauxLivrables | pct:0 }}</td><td><span class="pastille" [class]="h.bande ?? ''">{{ h.bande | libelle }}</span></td></tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (creation()) { <seap-nouveau-noeud [parent]="d.noeud" (ferme)="creation.set(false)" (cree)="router.navigate(['/noeud', $event])" /> }
+  } @else {
+    @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> } @else { <p class="discret">Chargement…</p> }
+  }
+</div>

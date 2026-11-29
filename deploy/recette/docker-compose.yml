@@ -1,0 +1,125 @@
+# SEAP · RECETTE (https://recetteseap.inclusiveit.sn)
+# Lancé par deploy/scripts/deployer.sh (GitHub Actions, à chaque fusion sur la branche recette).
+# Les secrets viennent de /opt/seap/recette/.env (modèle : deploy/recette/.env.example), jamais du dépôt.
+# Le HTTPS est assuré par le Caddy partagé (deploy/proxy) via le réseau docker « seap-proxy ».
+
+name: seap-recette
+
+x-commun: &commun
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  postgres:
+    <<: *commun
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: seap
+      POSTGRES_USER: seap
+      POSTGRES_PASSWORD: ${SEAP_DB_PASSWORD:?SEAP_DB_PASSWORD manquant dans .env}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?KC_DB_PASSWORD manquant dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../commun/postgres/10-keycloak.sh:/docker-entrypoint-initdb.d/10-keycloak.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seap -d seap"]
+      interval: 5s
+      retries: 30
+    mem_limit: 512m
+    networks: [interne]
+
+  keycloak:
+    <<: *commun
+    image: quay.io/keycloak/keycloak:25.0.6
+    # mode production ; le TLS est terminé par Caddy, Keycloak écoute en HTTP sur le réseau interne
+    command: ["start", "--import-realm", "--http-enabled=true", "--http-port=8080"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD manquant dans .env}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_HOSTNAME: https://${SEAP_DOMAINE:?SEAP_DOMAINE manquant dans .env}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65"
+      # valeurs injectées dans le realm plateforme lors du premier import
+      SEAP_URL: https://${SEAP_DOMAINE}
+      SEAP_SUPERADMIN_EMAIL: ${SEAP_SUPERADMIN_EMAIL:-superadmin@inclusiveit.sn}
+      SEAP_SUPERADMIN_PASSWORD: ${SEAP_SUPERADMIN_PASSWORD:?SEAP_SUPERADMIN_PASSWORD manquant dans .env}
+    volumes:
+      - ../commun/keycloak/seap-plateforme-realm.json:/opt/keycloak/data/import/seap-plateforme-realm.json:ro
+      - ../../keycloak/seap-demo-realm.json:/opt/keycloak/data/import/seap-demo-realm.json:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 768m
+    networks: [interne]
+
+  stockage:
+    <<: *commun
+    image: chrislusf/seaweedfs:4.55
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        printf '{"identities":[{"name":"seap","credentials":[{"accessKey":"seap","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$SEAP_S3_SECRET" > /tmp/s3.json
+        exec weed server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    environment:
+      SEAP_S3_SECRET: ${SEAP_S3_SECRET:?SEAP_S3_SECRET manquant dans .env}
+    volumes:
+      - s3data:/data
+    mem_limit: 256m
+    networks: [interne]
+
+  backend:
+    <<: *commun
+    image: ${SEAP_IMAGE:-ghcr.io/tidianeogo/seap}/backend:${SEAP_VERSION:-recette}
+    environment:
+      SEAP_DB_URL: jdbc:postgresql://postgres:5432/seap
+      SEAP_DB_USER: seap
+      SEAP_DB_PASSWORD: ${SEAP_DB_PASSWORD}
+      SEAP_KEYCLOAK_PUBLIC_URL: https://${SEAP_DOMAINE}
+      SEAP_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      SEAP_KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN:-admin}
+      SEAP_KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      SEAP_FRONTEND_URL: https://${SEAP_DOMAINE}
+      SEAP_MINIO_ENDPOINT: http://stockage:8333
+      SEAP_MINIO_PUBLIC_ENDPOINT: https://${SEAP_DOMAINE}
+      SEAP_MINIO_ACCESS_KEY: seap
+      SEAP_MINIO_SECRET_KEY: ${SEAP_S3_SECRET}
+      SEAP_CORS_ORIGINS: https://${SEAP_DOMAINE}
+      SEAP_DEMO: "${SEAP_DEMO:-true}"   # organisation « demo » et ses comptes de test
+      JAVA_OPTS: "-XX:MaxRAMPercentage=75"
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_started }
+      stockage: { condition: service_started }
+    mem_limit: 768m
+    networks: [interne]
+
+  frontend:
+    <<: *commun
+    image: ${SEAP_IMAGE:-ghcr.io/tidianeogo/seap}/frontend:${SEAP_VERSION:-recette}
+    environment:
+      SEAP_API_URL: https://${SEAP_DOMAINE}
+      SEAP_KEYCLOAK_URL: https://${SEAP_DOMAINE}
+      SEAP_ORGANISATION_DEFAUT: ${SEAP_ORGANISATION_DEFAUT:-demo}
+    depends_on: [backend, keycloak, stockage]
+    mem_limit: 128m
+    networks:
+      interne: {}
+      proxy:
+        aliases: [seap-recette-portail]
+
+volumes:
+  pgdata:
+  s3data:
+
+networks:
+  interne:
+  proxy:
+    name: seap-proxy
+    external: true

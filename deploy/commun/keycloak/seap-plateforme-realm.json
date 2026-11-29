@@ -1,0 +1,40 @@
+{
+  "realm": "seap-plateforme",
+  "displayName": "SEAP · Plateforme",
+  "enabled": true,
+  "sslRequired": "external",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 900,
+  "roles": { "realm": [ { "name": "SUPER_ADMIN" } ] },
+  "clients": [
+    {
+      "clientId": "seap-portail",
+      "name": "Portail SEAP",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["${SEAP_URL}/*"],
+      "webOrigins": ["${SEAP_URL}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${SEAP_URL}/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "superadmin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Super",
+      "lastName": "Admin",
+      "email": "${SEAP_SUPERADMIN_EMAIL}",
+      "credentials": [ { "type": "password", "value": "${SEAP_SUPERADMIN_PASSWORD}", "temporary": false } ],
+      "realmRoles": ["SUPER_ADMIN"]
+    }
+  ]
+}

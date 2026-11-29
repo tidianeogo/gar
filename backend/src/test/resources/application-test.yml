@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: ${SEAP_TEST_DB_URL:jdbc:postgresql://localhost:5432/seap_test}
+    username: seap
+    password: seap
+  flyway:
+    clean-disabled: false
+seap:
+  keycloak:
+    public-url: http://localhost:8180
+    internal-url: http://localhost:8180
+    provisioning-enabled: false
+  minio:
+    enabled: false
+  demo:
+    enabled: true
+  calcul:
+    synchrone: true

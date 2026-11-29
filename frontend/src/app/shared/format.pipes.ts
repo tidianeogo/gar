@@ -1,0 +1,72 @@
+import { Pipe, PipeTransform, inject } from '@angular/core';
+import { SessionService } from '../core/session.service';
+
+/** Fréquence en mois → « mensuelle », « trimestrielle »… */
+export function frequence(m: number): string {
+  return ({ 1: 'mensuelle', 2: 'bimestrielle', 3: 'trimestrielle', 4: 'quadrimestrielle', 6: 'semestrielle', 12: 'annuelle' } as Record<number, string>)[m] ?? `tous les ${m} mois`;
+}
+
+const nf = (d: number) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/** 42.0833 → « 42,1 % » */
+@Pipe({ name: 'pct', standalone: true })
+export class PctPipe implements PipeTransform {
+  transform(v: number | null | undefined, d = 1): string {
+    return v == null ? '–' : nf(d).format(Number(v)) + ' %';
+  }
+}
+
+/** 0.8094 → « 0,81 » */
+@Pipe({ name: 'ieb', standalone: true })
+export class IebPipe implements PipeTransform {
+  transform(v: number | null | undefined): string { return v == null ? 'n.a.' : nf(2).format(Number(v)); }
+}
+
+/** 260 000 000 → « 260 M » ; option complète pour l'affichage exact. */
+@Pipe({ name: 'montant', standalone: true })
+export class MontantPipe implements PipeTransform {
+  private session = inject(SessionService);
+  transform(v: number | null | undefined, complet = false, devise = false): string {
+    if (v == null) return '–';
+    const n = Number(v);
+    const suffixe = devise ? ' ' + this.session.devise() : '';
+    if (complet) return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n) + suffixe;
+    if (Math.abs(n) >= 1e9) return nf(2).format(n / 1e9) + ' Md' + suffixe;
+    if (Math.abs(n) >= 1e6) return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(n / 1e6) + ' M' + suffixe;
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(n) + suffixe;
+  }
+}
+
+const LIBELLES: Record<string, string> = {
+  ALIGNE: 'Aligné', VIGILANCE: 'Vigilance', CRITIQUE: 'Critique', A_VERIFIER: 'À vérifier', NON_APPLICABLE: 'Non applicable',
+  BROUILLON: 'Brouillon', SOUMISE: 'Soumise', A_COMPLETER: 'À compléter', VALIDEE_N1: 'Validée (1er niveau)', VALIDEE: 'Validée',
+  REJETEE: 'Rejetée', CONTESTEE: 'Contestée', FIGEE: 'Figée', REMPLACEE: 'Remplacée', A_SAISIR: 'À saisir',
+  OUVERTE: 'Ouverte', PRISE_EN_CHARGE: 'Prise en charge', CLOSE: 'Close', PREVUE: 'Prévue', EN_VALIDATION: 'En validation', CLOTUREE: 'Clôturée',
+  ACTIF: 'Actif', DESACTIVE: 'Désactivé', EN_ATTENTE: 'En attente', SUSPENDU: 'Suspendu',
+  PLANIFIE: 'Planifié', EN_COURS: 'En cours', CLOS: 'Clos',
+  AVANCEMENT: 'Avancement physique', DECAISSEMENT: 'Décaissement',
+  IEB_HORS_BANDE: 'IEB hors bande', DECAISSEMENT_SANS_PROGRESSION: 'Décaissements sans progression',
+  PROGRESSION_SANS_DECAISSEMENT: 'Progression sans décaissement', ECART_PLANNING: 'Écart au planning', SAISIE_MANQUANTE: 'Saisie manquante',
+  ADMINISTRATION_PUBLIQUE: 'Administration publique', ENTREPRISE_PUBLIQUE: 'Entreprise publique', ENTREPRISE_PRIVEE: 'Entreprise privée', ONG: 'ONG / projet',
+  MUTUALISE: 'Mutualisé', BASE_DEDIEE: 'Base dédiée', INSTANCE_DEDIEE: 'Instance dédiée',
+  ADMIN_ACCES: 'Administration des accès', ADMIN_FONCTIONNEL: 'Administration fonctionnelle', AUDITEUR: 'Exploitation et audit', SUPER_ADMIN: 'Super-administration',
+  MEME_NOEUD: 'Sur le même nœud', GLOBAL: 'Partout',
+  VALIDE: 'Validé', REJETE: 'Rejeté', CONTESTE: 'Contesté', A_COMPLETER_D: 'À compléter',
+  // v0.2 : gouvernance et livrables
+  GOUVERNANCE_IRREGULIERE: 'Gouvernance irrégulière', LIVRABLE_EN_RETARD: 'Livrable en retard',
+  PLANIFIEE: 'Planifiée', TENUE: 'Tenue', REPORTEE: 'Reportée', ANNULEE: 'Annulée',
+  PREVU: 'Prévu', SOUMIS: 'Soumis',
+  PILOTAGE: 'Comité de pilotage', PROJET: 'Comité projet', TECHNIQUE: 'Comité technique',
+  CONVOCATION: 'Convocation', ORDRE_DU_JOUR: 'Ordre du jour', LISTE_PRESENCE: 'Liste de présence', COMPTE_RENDU: 'Compte rendu',
+  RELEVE_DECISIONS: 'Relevé de décisions', RAPPORT_AVANCEMENT: "Rapport d'avancement", PRESENTATION: 'Support de présentation', AUTRE: 'Autre document',
+  LIVRABLE: 'Livrable', RAPPORT: 'Rapport', ETUDE: 'Étude', OUVRAGE: 'Ouvrage / réception', LOGICIEL: 'Logiciel', FORMATION: 'Formation',
+  PRORATA: 'Au prorata des poids validés', ECHEANCE: 'Livrables échus seulement',
+};
+
+/** Libellé français d'un code. */
+@Pipe({ name: 'libelle', standalone: true })
+export class LibellePipe implements PipeTransform {
+  transform(v: string | null | undefined): string { return v == null ? '' : (LIBELLES[v] ?? v); }
+}
+
+export const FORMATS = [PctPipe, IebPipe, MontantPipe, LibellePipe];

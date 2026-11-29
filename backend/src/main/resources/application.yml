@@ -1,0 +1,79 @@
+spring:
+  application:
+    name: seap
+  datasource:
+    url: ${SEAP_DB_URL:jdbc:postgresql://localhost:5432/seap}
+    username: ${SEAP_DB_USER:seap}
+    password: ${SEAP_DB_PASSWORD:seap}
+    hikari:
+      # dimensionné pour la pointe de fin de période (≈ 400 sessions actives, requêtes courtes)
+      maximum-pool-size: ${SEAP_DB_POOL:30}
+      minimum-idle: 5
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
+  jackson:
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${SEAP_PORT:8080}
+  compression:
+    enabled: true
+    mime-types: application/json
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+seap:
+  keycloak:
+    public-url: ${SEAP_KEYCLOAK_PUBLIC_URL:http://localhost:8180}
+    internal-url: ${SEAP_KEYCLOAK_INTERNAL_URL:http://localhost:8180}
+    platform-realm: ${SEAP_KEYCLOAK_PLATFORM_REALM:seap-plateforme}
+    admin-realm: ${SEAP_KEYCLOAK_ADMIN_REALM:master}
+    admin-client-id: ${SEAP_KEYCLOAK_ADMIN_CLIENT:admin-cli}
+    admin-username: ${SEAP_KEYCLOAK_ADMIN_USER:admin}
+    admin-password: ${SEAP_KEYCLOAK_ADMIN_PASSWORD:admin}
+    provisioning-enabled: ${SEAP_KEYCLOAK_PROVISIONING:true}
+    frontend-url: ${SEAP_FRONTEND_URL:http://localhost:4200}
+  minio:
+    enabled: ${SEAP_MINIO_ENABLED:true}
+    endpoint: ${SEAP_MINIO_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${SEAP_MINIO_PUBLIC_ENDPOINT:http://localhost:9000}
+    access-key: ${SEAP_MINIO_ACCESS_KEY:seap}
+    secret-key: ${SEAP_MINIO_SECRET_KEY:seap-minio-secret}
+    bucket: ${SEAP_MINIO_BUCKET:seap-pieces}
+  cors:
+    allowed-origins: ${SEAP_CORS_ORIGINS:http://localhost:4200,http://localhost:8081}
+  demo:
+    enabled: ${SEAP_DEMO:false}
+
+logging:
+  level:
+    sn.seap: INFO

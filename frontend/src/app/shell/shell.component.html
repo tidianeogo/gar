@@ -1,0 +1,70 @@
+<div class="cadre">
+  <aside class="nav" [class.ouverte]="navOuverte()">
+    <div class="marque"><seap-logo [clair]="true" /></div>
+    <div class="org">
+      @if (session.moi()?.plateforme) { <span>Console plateforme</span> }
+      @else { <span>{{ session.moi()?.organisation?.nom }}</span> }
+    </div>
+    <nav>
+      @for (g of groupes(); track g.num) {
+        <div class="groupe">
+          <div class="groupe-titre"><span class="num">{{ g.num }}</span>{{ g.titre }}</div>
+          @for (l of g.liens; track l.route) {
+            <a [routerLink]="l.route" [class.actif]="actif() === l.route" [attr.aria-current]="actif() === l.route ? 'page' : null" (click)="navOuverte.set(false)">{{ l.libelle }}</a>
+          }
+        </div>
+      }
+    </nav>
+    <div class="pied-nav">SEAP · suivi-évaluation axé sur les résultats</div>
+  </aside>
+
+  <div class="principal">
+    <header class="barre">
+      <button class="burger" (click)="navOuverte.set(!navOuverte())" aria-label="Menu">☰</button>
+      @if (!session.moi()?.plateforme && session.periodes().length) {
+        <label class="periode">
+          <span>Période</span>
+          <select [ngModel]="session.periodeId()" (ngModelChange)="changerPeriode($event)">
+            @for (p of session.periodes(); track p.id) {
+              <option [value]="p.id">{{ p.libelle }}{{ p.statut === 'OUVERTE' ? ' · ouverte' : '' }}</option>
+            }
+          </select>
+        </label>
+      }
+      <div class="espace"></div>
+      <div class="utilisateur" (click)="menuOuvert.set(!menuOuvert())">
+        <span class="avatar">{{ (session.moi()?.nomComplet || auth.nom || '?').charAt(0) }}</span>
+        <span class="nom">
+          <strong>{{ session.moi()?.nomComplet || auth.nom }}</strong>
+          <small>{{ session.moi()?.fonction || (session.moi()?.plateforme ? 'Super-administration' : '') }}</small>
+        </span>
+        @if (menuOuvert()) {
+          <div class="menu" (click)="$event.stopPropagation()">
+            @if (session.moi()?.affectations?.length) {
+              <div class="menu-titre">Mes affectations</div>
+              @for (a of session.moi()?.affectations; track $index) {
+                <div class="aff"><strong>{{ a.roleLibelle }}</strong><br><small>{{ a.noeud }}</small></div>
+              }
+            }
+            @if (session.moi()?.modules?.length) {
+              <div class="menu-titre">Modules</div>
+              <div class="aff">
+                @for (m of session.moi()?.modules; track m) { @if (m !== 'UTILISATEUR' && !m.startsWith('DEFAULT') && !m.startsWith('OFFLINE') && !m.startsWith('UMA')) { <small class="mod">{{ m | libelle }}</small> } }
+              </div>
+            }
+            <button class="btn secondaire petit" (click)="auth.compte()">Mon compte (mot de passe, double facteur)</button>
+            <button class="btn petit" (click)="auth.deconnecter()">Se déconnecter</button>
+          </div>
+        }
+      </div>
+    </header>
+
+    <main>
+      @if (session.erreur()) { <div class="page"><div class="message erreur">{{ session.erreur() }}</div></div> }
+      @if (sansRole()) {
+        <div class="page"><div class="message attention">Votre compte est actif mais aucun rôle ne vous a encore été attribué. Contactez l'administrateur des accès de votre organisation.</div></div>
+      }
+      <router-outlet />
+    </main>
+  </div>
+</div>

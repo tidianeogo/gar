@@ -1,0 +1,2 @@
+# Les sites (un par environnement) sont générés par deploy/scripts/deployer.sh
+import /etc/caddy/sites/*.caddy

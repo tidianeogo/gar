@@ -1,0 +1,7 @@
+{
+  "apiUrl": "${SEAP_API_URL}",
+  "keycloakUrl": "${SEAP_KEYCLOAK_URL}",
+  "platformRealm": "${SEAP_PLATFORM_REALM}",
+  "clientId": "${SEAP_CLIENT_ID}",
+  "organisationParDefaut": "${SEAP_ORGANISATION_DEFAUT}"
+}

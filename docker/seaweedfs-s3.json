@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "seap",
+      "credentials": [{ "accessKey": "seap", "secretKey": "seap-minio-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

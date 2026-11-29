@@ -1,0 +1,129 @@
+// Types échangés avec l'API SEAP.
+
+export interface Periode { id: string; type: string; code: string; libelle: string; debut: string; fin: string; limiteSaisie: string; statut: string; }
+
+export interface SeuilsIeb { haut: number; aligne: number; vigilance: number; }
+
+export interface Moi {
+  plateforme: boolean;
+  id?: string;
+  identifiant: string;
+  nomComplet: string;
+  fonction?: string;
+  modules: string[];
+  organisation?: { code: string; nom: string; type: string; devise: string };
+  affectations?: { role: string; roleLibelle: string; noeudId: string; noeud: string }[];
+  niveaux?: { rang: number; libelle: string; libellePluriel: string; porteSaisie: boolean }[];
+  periodes?: Periode[];
+  periodeCourante?: string;
+  seuilsIeb?: SeuilsIeb;
+  circuitValidation?: number;
+  seuilRegularite?: number;
+  deblocagePaiements?: string;
+}
+
+export interface Conso {
+  appStrategique: number | null; appBudgetaire: number | null; appPrevu: number | null;
+  budgetReference: number; montantEngage: number; montantLiquide: number; montantPaye: number; montantConsomme: number;
+  tcb: number | null; ieb: number | null; bandeIeb: string; completudeSaisie: number | null;
+  nbSaisiesAttendues: number; nbSaisiesRecues: number; nbEnfantsEnAlerte: number; calculeLe: string | null;
+  reunionsAttendues: number; reunionsConformes: number; tauxRegularite: number | null;
+  tauxLivrables: number | null; nbLivrables: number; nbLivrablesValides: number; nbLivrablesRetard: number;
+}
+
+export interface NoeudVue {
+  id: string; parentId: string | null; code: string; libelle: string; niveau: string; niveauRang: number;
+  porteSaisie: boolean; poidsStrategique: number; statut: string; debutPrevu: string | null; finPrevue: string | null;
+  nbEnfants: number; conso: Conso | null; acces: 'COMPLET' | 'ASCENDANT';
+}
+
+export interface JalonVue { id: string; libelle: string; poidsDansPhase: number; datePrevue: string | null; preuveRequise: boolean; }
+export interface PhaseVue { id: string; rang: number; code: string; libelle: string; poids: number; debutPrevu: string | null; finPrevue: string | null; jalons: JalonVue[]; }
+export interface BudgetVue { id: string; exercice: number; libelle: string; sourceFinancement: string; montantInitial: number; montantRevise: number; }
+export interface ActeurVue { role: string; roleLibelle: string; nom: string; herite: boolean; }
+
+export interface DetailNoeud {
+  noeud: NoeudVue; description: string | null; typeResultat: string | null; modelePhasageId: string | null; modelePhasage: string | null;
+  uniteOrgId: string | null; uniteOrg: string | null; ancetres: NoeudVue[]; enfants: NoeudVue[]; phases: PhaseVue[];
+  budget: BudgetVue[]; acteurs: ActeurVue[]; permissions: string[]; roles: string[]; blocagesPlanification: string[];
+}
+
+export interface PointHistorique { periodeId: string; periode: string; fin: string; app: number | null; appPrevu: number | null; tcb: number | null; ieb: number | null; bande: string | null; montantConsomme: number | null; tauxRegularite: number | null; tauxLivrables: number | null; }
+
+export interface AlerteVue { id: string; noeudId: string; noeud: string; gravite: string; code: string; message: string; statut: string; commentaire: string | null; creeLe: string; }
+
+export interface Synthese {
+  titre: string; niveau: string; noeudId: string | null; periodeId: string; periode: string; conso: Conso | null;
+  elements: NoeudVue[]; alertes: AlerteVue[]; historique: PointHistorique[]; seuils: SeuilsIeb;
+}
+
+export interface Maillon { noeud: NoeudVue; partDansParent: number; partDansRacine: number; }
+
+export interface PointCorrelation { noeudId: string; code: string; libelle: string; app: number | null; tcb: number | null; ieb: number | null; bande: string; budget: number; }
+
+// ---- saisies
+export interface Tache { noeudId: string; code: string; libelle: string; chemin: string; type: 'AVANCEMENT' | 'DECAISSEMENT'; declId: string | null; statut: string; limite: string; modifieLe: string | null; }
+export interface ValidationVue { etape: number; validateur: string; decision: string; motif: string | null; horodatage: string; }
+export interface PieceVue { id: string; nomFichier: string; typeMime: string; taille: number; empreinteSha256: string; latitude: number | null; longitude: number | null; deposeLe: string; categorie: string | null; }
+export interface JalonSaisie { id: string; libelle: string; poidsDansPhase: number; datePrevue: string | null; preuveRequise: boolean; franchiAvant: boolean; franchi: boolean; }
+export interface PhaseSaisie { phaseId: string; code: string; libelle: string; poids: number; tauxPrecedent: number; taux: number; mode: string; jalons: JalonSaisie[]; }
+export interface AvancementVue {
+  id: string | null; noeudId: string; noeud: string; periodeId: string; periode: string; agent: string | null; statut: string; version: number;
+  commentaire: string | null; appDeclare: number | null; appPrecedent: number; phases: PhaseSaisie[]; validations: ValidationVue[]; pieces: PieceVue[]; modifiable: boolean;
+}
+export interface LigneBudgetSaisie { id: string; libelle: string; sourceFinancement: string; montantReference: number; payeCumulAvant: number; }
+export interface DecaissementVue {
+  id: string; ligneBudgetId: string; ligneBudget: string; agent: string; montantEngage: number; montantLiquide: number; montantPaye: number;
+  referenceComptable: string | null; statut: string; version: number; commentaire: string | null; validations: ValidationVue[]; pieces: PieceVue[]; modifiable: boolean;
+}
+export interface DecaissementsVue { noeudId: string; noeud: string; periodeId: string; periode: string; devise: string; lignes: LigneBudgetSaisie[]; declarations: DecaissementVue[]; deblocage: Deblocage | null; }
+
+// ---- livrables (v0.2)
+export interface Deblocage {
+  mode: 'PRORATA' | 'ECHEANCE' | 'DESACTIVE'; budgetReference: number; avanceDemarrage: number | null; partDebloquee: number | null;
+  plafond: number | null; payeCumul: number; disponible: number | null; suspendu: boolean; blocages: string[]; livrablesAValider: string[];
+}
+export interface LivrableVue {
+  id: string; noeudId: string; noeud: string; code: string | null; libelle: string; description: string | null; typeLivrable: string | null;
+  poids: number; echeance: string | null; conditionnePaiement: boolean; preuveRequise: boolean; statut: string; enRetard: boolean;
+  soumisPar: string | null; soumisLe: string | null; validePar: string | null; valideLe: string | null; motif: string | null;
+  pieces: PieceVue[]; validations: ValidationVue[]; modifiable: boolean; peutSoumettre: boolean; peutDecider: boolean;
+}
+export interface LivrablesNoeud { noeudId: string; noeud: string; sommePoids: number; livrables: LivrableVue[]; deblocage: Deblocage; peutDefinir: boolean; }
+export interface SuiviLivrables { aValider: LivrableVue[]; enRetard: LivrableVue[]; }
+
+// ---- gouvernance (v0.2)
+export interface TypeComiteVue { id: string; code: string; libelle: string; niveauRang: number; niveau: string; frequenceMois: number; documentsObligatoires: string[]; delaiCrJours: number; actif: boolean; }
+export interface ReferentielGouvernance { types: TypeComiteVue[]; documents: Record<string, string>; }
+export interface ReunionVue {
+  id: string; datePrevue: string; dateTenue: string | null; statut: string; lieu: string | null; ordreDuJour: string | null; decisions: string | null;
+  nbParticipants: number | null; conforme: boolean; enRetard: boolean; documentsManquants: string[]; pieces: PieceVue[];
+}
+export interface ComiteVue {
+  id: string; noeudId: string; noeud: string; type: string; typeLibelle: string; libelle: string; frequenceMois: number; documentsObligatoires: string[];
+  delaiCrJours: number; president: string | null; secretariat: string | null; membres: string | null; dateInstallation: string; actif: boolean;
+  reunionsAttendues: number; reunionsConformes: number; tauxRegularite: number | null; prochaineReunion: string | null; reunions: ReunionVue[]; peutGerer: boolean;
+}
+export interface ComitesNoeud { noeudId: string; niveauRang: number; typesPossibles: TypeComiteVue[]; comites: ComiteVue[]; peutGerer: boolean; }
+export interface AValider {
+  noeudId: string; code: string; libelle: string; periodeId: string; periode: string; avancement: AvancementVue | null; decaissements: DecaissementVue[];
+  appProvisoire: number | null; tcbProvisoire: number | null; iebProvisoire: number | null; bandeProvisoire: string;
+  peutValiderAvancement: boolean; peutValiderDecaissement: boolean;
+}
+
+// ---- administration
+export interface UniteVue { id: string; parentId: string | null; code: string; libelle: string; profondeur: number; nbUtilisateurs: number; }
+export interface UtilisateurVue {
+  id: string; identifiant: string; email: string | null; prenom: string | null; nom: string | null; nomComplet: string; fonction: string | null;
+  uniteOrgId: string | null; unite: string | null; superieurId: string | null; superieur: string | null; modules: string[]; statut: string;
+  relieKeycloak: boolean; derniereConnexion: string | null; nbAffectations: number;
+}
+export interface AffectationVue { id: string; utilisateurId: string; utilisateur: string; role: string; roleLibelle: string; noeudId: string | null; noeud: string; niveau: string | null; inclutDescendants: boolean; debut: string; fin: string | null; active: boolean; }
+export interface NoeudRef { id: string; parentId: string | null; code: string; libelle: string; niveau: string; profondeur: number; porteSaisie: boolean; }
+export interface RoleRef { code: string; libelle: string; permissions: string[]; }
+export interface NiveauVue { id: string; rang: number; code: string; libelle: string; libellePluriel: string; porteSaisie: boolean; utilise: boolean; }
+export interface ModeleVue { id: string; code: string; libelle: string; actif: boolean; phases: { id?: string; rang?: number; etape: string; code: string; libelle: string; poids: number }[]; }
+export interface ParametreVue { cle: string; libelle: string; description: string; type: string; options: string | null; valeur: string; valeurDefaut: string; aValider: boolean; modifie: boolean; version: number; modifiePar: string | null; modifieLe: string | null; }
+export interface Incompatibilite { id: string; roleA: string; roleB: string; portee: string; motif: string | null; }
+export interface JournalAudit { id: number; acteur: string; action: string; objetType: string | null; objetId: string | null; details: string | null; horodatage: string; hashChaine: string; }
+export interface Organisation { id: string; code: string; nom: string; type: string; modeIsolement: string; realm: string; tenantParentId: string | null; devise: string; statut: string; quotaUtilisateurs: number; nbUtilisateurs: number; nbNoeuds: number; creeLe: string; }

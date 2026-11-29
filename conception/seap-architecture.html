@@ -1,0 +1,1148 @@
+<title>Conception SEAP</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Public+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout : document long, sommaire collant à gauche sur grand écran, une colonne sur téléphone. */
+:root{
+  --bg:#f6f8f8; --surface:#ffffff; --fg:#14232a; --muted:#56676e; --line:#d8e1e3;
+  --accent:#0c5f6b; --accent-soft:#e1eff1; --on-accent:#ffffff; --ink-2:#2b3f47;
+  --ok:#1d7a46; --ok-bg:#e3f3e9; --warn:#a46200; --warn-bg:#fbefd9; --bad:#b3261e; --bad-bg:#fbe3e1; --info:#2457a6; --info-bg:#e4ecf8;
+  --f-display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-body:"Public Sans","Segoe UI",Roboto,Arial,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f171a; --surface:#162125; --fg:#e3ecee; --muted:#9db0b6; --line:#2a3a40;
+  --accent:#5cc3d0; --accent-soft:#1a3a40; --on-accent:#0f171a; --ink-2:#c7d6da;
+  --ok:#5fcf8e; --ok-bg:#16352a; --warn:#f0b357; --warn-bg:#3a2c12; --bad:#f2827a; --bad-bg:#40201e; --info:#8fb3ef; --info-bg:#1b2a44;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f171a; --surface:#162125; --fg:#e3ecee; --muted:#9db0b6; --line:#2a3a40;
+  --accent:#5cc3d0; --accent-soft:#1a3a40; --on-accent:#0f171a; --ink-2:#c7d6da;
+  --ok:#5fcf8e; --ok-bg:#16352a; --warn:#f0b357; --warn-bg:#3a2c12; --bad:#f2827a; --bad-bg:#40201e; --info:#8fb3ef; --info-bg:#1b2a44;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.6}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:48px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:16px}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;font-size:14px}
+nav.toc ol{list-style:none;padding:0;margin:0;display:grid;gap:2px;counter-reset:t}
+nav.toc a{display:block;padding:6px 10px;border-radius:6px;color:var(--muted);text-decoration:none}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--accent-soft);color:var(--fg);outline:none}
+nav.toc .lbl{font-family:var(--f-display);text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:var(--muted);margin:0 0 8px 10px}
+@media (max-width:900px){nav.toc{position:static}nav.toc ol{display:flex;flex-wrap:wrap;gap:4px}nav.toc a{border:1px solid var(--line);padding:4px 10px}}
+main{min-width:0}
+header.doc{border-bottom:2px solid var(--fg);padding-bottom:24px;margin-bottom:8px}
+.eyebrow{font-family:var(--f-display);text-transform:uppercase;letter-spacing:.1em;font-size:12px;color:var(--accent);font-weight:700}
+h1{font-family:var(--f-display);font-weight:800;font-size:clamp(30px,4.4vw,46px);line-height:1.08;margin:8px 0 12px;text-wrap:balance;letter-spacing:-.01em}
+h2{font-family:var(--f-display);font-weight:700;font-size:28px;line-height:1.2;margin:64px 0 12px;text-wrap:balance;scroll-margin-top:24px}
+h2 .n{color:var(--accent);margin-right:10px;font-variant-numeric:tabular-nums}
+h3{font-family:var(--f-display);font-weight:600;font-size:20px;margin:36px 0 8px;text-wrap:balance}
+h4{font-family:var(--f-display);font-weight:600;font-size:16px;margin:22px 0 6px}
+p,li{max-width:72ch}
+.lead{font-size:18px;color:var(--ink-2)}
+.meta{color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+.formula{font-family:var(--f-mono);background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);padding:14px 18px;border-radius:4px;margin:14px 0;overflow-x:auto;white-space:pre;font-size:14.5px;line-height:1.7}
+.callout{background:var(--accent-soft);border-radius:8px;padding:14px 18px;margin:16px 0;max-width:80ch}
+.callout.warn{background:var(--warn-bg)}
+.callout strong:first-child{display:block;font-family:var(--f-display);margin-bottom:2px}
+.tbl{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-display);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin:16px 0;overflow-x:auto}
+.diagram .cap{font-size:13px;color:var(--muted);margin:0 0 8px}
+pre.mermaid{margin:0;background:transparent;text-align:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:16px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-width:0}
+.card h4{margin-top:0}
+.card ul{padding-left:18px;margin:6px 0}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.p-ok{background:var(--ok-bg);color:var(--ok)}.p-warn{background:var(--warn-bg);color:var(--warn)}.p-bad{background:var(--bad-bg);color:var(--bad)}.p-info{background:var(--info-bg);color:var(--info)}
+/* maquettes de tableaux de bord */
+.mock{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:18px 0;overflow:hidden}
+.mock-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.mock-h b{font-family:var(--f-display)}
+.mock-h .sub{font-size:13px;color:var(--muted)}
+.mock-b{padding:16px;display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font-family:var(--f-display);font-weight:700;font-size:26px;font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi .d{font-size:12.5px;color:var(--muted)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar.fin i{background:var(--info)}
+.split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.split{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.panel .t{font-size:13px;font-weight:600;margin:0 0 8px}
+svg text{fill:var(--muted);font-family:var(--f-body)}
+.examp{font-size:12px;color:var(--warn);font-weight:600}
+.phases{display:flex;gap:3px;height:26px;border-radius:5px;overflow:hidden}
+.phases div{position:relative;background:var(--line);min-width:0}
+.phases div i{position:absolute;inset:0 auto 0 0;background:var(--accent)}
+.phases div span{position:relative;font-size:11px;padding:0 6px;line-height:26px;white-space:nowrap;color:var(--fg);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.matrix td{text-align:center}
+.matrix td:first-child{text-align:left;font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.dot.half{background:transparent;border:2px solid var(--accent)}
+footer{margin-top:64px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:13px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Sommaire">
+  <p class="lbl">Sommaire</p>
+  <ol>
+    <li><a href="#principes">1. Principes</a></li>
+    <li><a href="#mesures">2. Les deux mesures</a></li>
+    <li><a href="#architecture">3. Architecture</a></li>
+    <li><a href="#iam">4. Identité et hiérarchie</a></li>
+    <li><a href="#perf">5. Performance</a></li>
+    <li><a href="#donnees">6. Modèle de données</a></li>
+    <li><a href="#flux">7. Flux par utilisateur</a></li>
+    <li><a href="#dashboards">8. Tableaux de bord</a></li>
+    <li><a href="#decisions">9. Décisions à valider</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="doc">
+  <div class="eyebrow">SEAP · Suivi-évaluation axé sur les résultats</div>
+  <h1>Architecture fonctionnelle, modèle de données, flux et tableaux de bord</h1>
+  <p class="lead">Document de conception, version 0.1. Il décrit ce que la plateforme doit faire et comment elle s'organise, sans encore choisir les technologies. Les choix techniques (langages, PostgreSQL, stockage objet MinIO, bases spécialisées) feront l'objet du document suivant.</p>
+  <div class="meta"><span>Rédigé pour Tidiane</span><span>27 novembre 2026</span><span>Source des calculs : présentation « Évaluation du taux de progression des projets, programmes et du NDT »</span></div>
+</header>
+
+<!-- ============ 1 ============ -->
+<h2 id="principes"><span class="n">1</span>Principes directeurs</h2>
+<p>Huit principes guident toute la conception. Chacun répond à une exigence exprimée.</p>
+<div class="tbl"><table>
+<thead><tr><th>Principe</th><th>Ce que cela veut dire concrètement</th><th>Exigence couverte</th></tr></thead>
+<tbody>
+<tr><td><b>Paramétrable avant d'être spécifique</b></td><td>Les noms et le nombre de niveaux (Programme, Action, Activité, ou Axe, Projet, Sous-projet), les phases, leurs poids, les seuils d'alerte, la périodicité, la devise et les circuits de validation sont des paramètres de chaque organisation, pas du code.</td><td>Administration publique, entreprise publique ou privée</td></tr>
+<tr><td><b>Une organisation = un locataire isolé</b></td><td>Chaque ministère, agence ou entreprise est un « locataire » (tenant) dont les données, utilisateurs et paramètres sont étanches.</td><td>Multi-organisation</td></tr>
+<tr><td><b>Authentification déléguée à Keycloak</b></td><td>La plateforme ne stocke aucun mot de passe. Keycloak gère connexion, SSO, double facteur et fédération avec l'annuaire de l'organisation.</td><td>Keycloak</td></tr>
+<tr><td><b>Deux arbres, un périmètre</b></td><td>Chaque utilisateur est rattaché à un nœud de l'arbre organisationnel et reçoit des rôles sur des nœuds de l'arbre des résultats. Son périmètre (ce qu'il voit et fait) en découle, vers le bas et vers le haut.</td><td>Hiérarchie top-down / bottom-up</td></tr>
+<tr><td><b>Administration séparée du métier</b></td><td>Création des comptes, paramétrage et exploitation sont des modules distincts, avec des rôles distincts et une exposition réseau distincte.</td><td>Modules d'administration séparés</td></tr>
+<tr><td><b>Séparation des tâches à la saisie</b></td><td>L'avancement physique et le décaissement d'une même activité sont saisis par deux agents différents, qui ne voient pas la saisie de l'autre avant validation. La plateforme interdit qu'une même personne tienne les deux rôles sur un même nœud.</td><td>Saisie par agents indépendants</td></tr>
+<tr><td><b>Les agrégats se recalculent, ils ne se moyennent pas</b></td><td>Aux niveaux supérieurs, on additionne montants et poids puis on recalcule les taux. On ne fait jamais la moyenne de pourcentages.</td><td>Consolidation Programme et portefeuille</td></tr>
+<tr><td><b>Lecture précalculée</b></td><td>Les tableaux de bord lisent des consolidations calculées à la validation, pas des calculs à la volée. Le temps d'affichage ne dépend ni du nombre d'utilisateurs ni de la taille du portefeuille.</td><td>Performance stable de 100 à 2 000 utilisateurs</td></tr>
+</tbody></table></div>
+
+<!-- ============ 2 ============ -->
+<h2 id="mesures"><span class="n">2</span>Les deux mesures et leur corrélation</h2>
+<p>Quel que soit le nœud de la chaîne, la plateforme mesure deux choses indépendantes : ce qui a été <b>réalisé physiquement</b> et ce qui a été <b>consommé budgétairement</b>. Leur rapport donne l'efficience. Les définitions ci-dessous reprennent celles de la présentation fournie.</p>
+
+<h3>2.1 Les phases et leur pondération</h3>
+<p>Une unité suivie (activité, projet) traverse deux étapes et quatre phases. Les poids sont proposés par un <b>modèle de phasage</b> choisi selon la nature du projet, puis ajustables sur chaque unité avant validation de sa planification.</p>
+<div class="tbl"><table>
+<thead><tr><th>Étape</th><th>Phase</th><th class="num">Poids recommandé</th><th>Livrables types</th></tr></thead>
+<tbody>
+<tr><td rowspan="2">1. Préparation</td><td>P1 · Études préalables, structuration, maturation</td><td class="num">5 à 10 %</td><td>Étude technique et d'impact environnemental</td></tr>
+<tr><td>P2 · Planification</td><td class="num">5 %</td><td>Étude financière, procédures de marchés, planification de la mise en œuvre</td></tr>
+<tr><td rowspan="2">2. Réalisation</td><td>P3 · Construction, déploiement (build)</td><td class="num">60 à 70 %</td><td>Livraison du produit final</td></tr>
+<tr><td>P4 · Opérationnalisation (run)</td><td class="num">10 à 20 %</td><td>Formations, transferts de compétences</td></tr>
+</tbody></table></div>
+<p>Exemples de modèles fournis par défaut, modifiables par l'administrateur fonctionnel : <b>Infrastructure</b> (10 / 5 / 70 / 15), <b>Transformation numérique</b> (10 / 5 / 60 / 25, la phase de run porte plus de poids car le résultat se mesure à l'adoption), <b>Étude ou réforme</b> (modèle libre). La somme des poids doit faire 100 %, contrôle bloquant.</p>
+
+<h3>2.2 Avancement physique pondéré (APP)</h3>
+<div class="formula">APP = (P1 × A1) + (P2 × A2) + (P3 × A3) + (P4 × A4)
+
+Pi = poids de la phase i        (P1 + P2 + P3 + P4 = 100 %)
+Ai = taux d'achèvement de la phase i (0 à 100 %)
+     phase non démarrée → Ai = 0 %   phase terminée → Ai = 100 %</div>
+<p>Après la phase de planification, chaque phase peut être découpée en <b>jalons pondérés</b>. Ai devient alors la somme des poids des jalons franchis et <b>validés</b>, ce qui rend la mesure vérifiable : chaque jalon porte une preuve (procès-verbal, photo géolocalisée, rapport de mission terrain). Avant la planification, Ai est une estimation déclarée.</p>
+
+<h3>2.3 Taux de consommation budgétaire (TCB) et indice d'efficience (IEB)</h3>
+<div class="formula">TCB = budget consommé / budget du projet
+IEB = APP / TCB</div>
+<div class="tbl"><table>
+<thead><tr><th>Valeur de l'IEB</th><th>Interprétation (présentation)</th><th>Signal dans la plateforme</th></tr></thead>
+<tbody>
+<tr><td class="mono">IEB &gt; 1,05</td><td>Avancement supérieur aux dépenses</td><td><span class="pill p-info">À vérifier</span> possible retard de paiement ou de saisie financière</td></tr>
+<tr><td class="mono">0,95 ≤ IEB ≤ 1,05</td><td>Alignement normal</td><td><span class="pill p-ok">Aligné</span></td></tr>
+<tr><td class="mono">0,85 ≤ IEB &lt; 0,95</td><td>Légère surconsommation</td><td><span class="pill p-warn">Vigilance</span></td></tr>
+<tr><td class="mono">IEB &lt; 0,85</td><td>Situation critique</td><td><span class="pill p-bad">Critique</span></td></tr>
+</tbody></table></div>
+<div class="callout warn"><strong>Deux trous à combler dans la grille</strong>La présentation ne classe ni la plage 0,95 à 1,00 ni la valeur exacte 0,85. Je propose les bornes ci-dessus, toutes paramétrables par organisation. Autre cas à traiter : quand rien n'a encore été consommé (TCB = 0), l'IEB n'est pas calculable. La plateforme affiche alors « non applicable » plutôt qu'une valeur infinie.</div>
+<p>Trois définitions sont à fixer par chaque organisation, car elles changent le TCB : le <b>consommé</b> est-il l'engagé, le liquidé ou le payé (proposition : le payé, avec l'engagé affiché à côté) ; le <b>budget de référence</b> est-il l'initial ou le révisé approuvé (proposition : le révisé, avec historique des révisions) ; les financements extérieurs sont-ils inclus (proposition : oui, ventilés par source).</p>
+
+<h3>2.4 Exemple chiffré sur une activité</h3>
+<p>Activité « Déploiement du réseau intranet de 12 sites », modèle Infrastructure ajusté à 10 / 5 / 65 / 20. Budget révisé 500 M, payé à date 260 M.</p>
+<div class="tbl"><table>
+<thead><tr><th>Phase</th><th class="num">Poids</th><th class="num">Achèvement</th><th class="num">Contribution</th></tr></thead>
+<tbody>
+<tr><td>P1 Études</td><td class="num">10 %</td><td class="num">100 %</td><td class="num">10,0</td></tr>
+<tr><td>P2 Planification</td><td class="num">5 %</td><td class="num">100 %</td><td class="num">5,0</td></tr>
+<tr><td>P3 Déploiement (5 sites sur 12 réceptionnés, jalons de poids égal)</td><td class="num">65 %</td><td class="num">41,7 %</td><td class="num">27,1</td></tr>
+<tr><td>P4 Opérationnalisation</td><td class="num">20 %</td><td class="num">0 %</td><td class="num">0,0</td></tr>
+<tr><td><b>APP</b></td><td></td><td></td><td class="num"><b>42,1 %</b></td></tr>
+</tbody></table></div>
+<p>TCB = 260 / 500 = <b>52,0 %</b>. IEB = 42,1 / 52,0 = <b>0,81</b>, donc <span class="pill p-bad">Critique</span> : on a dépensé plus que ce qui a été réalisé. L'alerte part vers le responsable de l'action et le contrôleur S&amp;E, qui peut programmer une vérification terrain.</p>
+
+<h3>2.5 Consolidation aux niveaux Action, Programme et portefeuille</h3>
+<p>La présentation choisit de séparer avancement et budget parce que la taille d'un budget ne reflète pas l'importance d'un projet. La consolidation en tient compte :</p>
+<div class="formula">TCB(parent)  = Σ consommé(enfants) / Σ budget(enfants)          ← jamais la moyenne des TCB
+APP(parent)  = Σ (wi × APPi) / Σ wi                             ← moyenne pondérée
+               wi = poids stratégique de l'enfant, fixé par le niveau supérieur
+IEB(parent)  = APPb(parent) / TCB(parent)
+               APPb = APP pondéré par les budgets, pour comparer à grandeur égale</div>
+<p>La plateforme calcule donc <b>deux APP</b> au niveau parent : l'APP stratégique (pondéré par l'importance, celui que voient les décideurs) et l'APP budgétaire (pondéré par le budget, utilisé seulement pour l'IEB). Sans cela, l'IEB d'un programme mélangerait deux pondérations et deviendrait ininterprétable.</p>
+<div class="tbl"><table>
+<thead><tr><th>Action « Infrastructures numériques »</th><th class="num">Poids strat.</th><th class="num">Budget</th><th class="num">Payé</th><th class="num">APP</th><th class="num">TCB</th></tr></thead>
+<tbody>
+<tr><td>Activité A · Intranet 12 sites</td><td class="num">40</td><td class="num">500</td><td class="num">260</td><td class="num">42,1 %</td><td class="num">52,0 %</td></tr>
+<tr><td>Activité B · Centre de données</td><td class="num">60</td><td class="num">2 000</td><td class="num">400</td><td class="num">30,0 %</td><td class="num">20,0 %</td></tr>
+<tr><td><b>Moyenne naïve (fausse)</b></td><td></td><td></td><td></td><td class="num">36,1 %</td><td class="num">36,0 %</td></tr>
+<tr><td><b>Consolidation correcte</b></td><td class="num">100</td><td class="num">2 500</td><td class="num">660</td><td class="num">34,8 %</td><td class="num">26,4 %</td></tr>
+</tbody></table></div>
+<p>APP stratégique = (40 × 42,1 + 60 × 30,0) / 100 = 34,8 %. APP budgétaire = (500 × 42,1 + 2 000 × 30,0) / 2 500 = 32,4 %. IEB de l'action = 32,4 / 26,4 = <b>1,23</b>. La moyenne naïve des TCB (36 %) surestimait la dépense de 10 points.</p>
+<p>Les autres indicateurs GAR (outputs, outcomes, impact) suivent les règles déjà retenues pour le projet : sommer numérateurs et dénominateurs pour les pourcentages, moyenne pondérée pour les scores, somme dédupliquée pour les bénéficiaires.</p>
+
+<h3>2.6 Corrélation entre les deux saisies</h3>
+<p>Les deux saisies sont indépendantes à la source et ne se rencontrent qu'au calcul. Cinq contrôles automatiques les rapprochent à chaque période :</p>
+<div class="grid2">
+  <div class="card"><h4>Contrôles de cohérence</h4><ul>
+    <li>IEB hors de la bande normale (seuils ci-dessus).</li>
+    <li>Décaissement sans progression physique sur deux périodes consécutives.</li>
+    <li>Progression physique sans aucun décaissement alors que la phase P3 est engagée.</li>
+    <li>Écart entre la courbe prévue et la courbe réalisée supérieur au seuil (par défaut 15 points).</li>
+    <li>Saisie manquante d'un des deux agents à la clôture de période.</li>
+  </ul></div>
+  <div class="card"><h4>Garanties d'indépendance</h4><ul>
+    <li>Rôles « agent de suivi physique » et « agent financier » incompatibles sur un même nœud, contrôle bloquant à l'affectation.</li>
+    <li>Chaque agent ne voit pas la saisie de l'autre tant que la période n'est pas soumise.</li>
+    <li>Toute saisie validée est figée. Une correction crée une nouvelle version motivée, visible dans le journal d'audit.</li>
+    <li>Les preuves sont obligatoires pour franchir un jalon et pour chaque décaissement au-delà d'un seuil.</li>
+  </ul></div>
+</div>
+
+<!-- ============ 3 ============ -->
+<h2 id="architecture"><span class="n">3</span>Architecture de la plateforme</h2>
+<p>L'architecture sépare quatre familles de composants : les portails (ce que voient les utilisateurs), les services métier (saisie, validation, calcul), les services transverses (identité, notifications, documents, audit) et la couche de lecture analytique. Les briques d'administration ont leur propre portail et leur propre API.</p>
+
+<div class="diagram"><p class="cap">Vue d'ensemble des composants (niveau conteneurs)</p>
+<pre class="mermaid">
+flowchart TB
+  subgraph U["Utilisateurs"]
+    direction LR
+    u1["Décideurs"]
+    u2["Chefs de programme&lt;br/&gt;Responsables d'action"]
+    u3["Agents de suivi physique&lt;br/&gt;Agents financiers"]
+    u4["Contrôleurs S&amp;E"]
+    u5["Administrateurs"]
+  end
+  subgraph EDGE["Entrée"]
+    gw["Passerelle API&lt;br/&gt;routage, quotas, TLS"]
+  end
+  subgraph IAM["Identité"]
+    kc["Keycloak&lt;br/&gt;un realm par organisation"]
+    dir[("Annuaire de l'organisation&lt;br/&gt;LDAP / AD / SSO")]
+  end
+  subgraph FRONT["Portails"]
+    pm["Portail métier&lt;br/&gt;saisie, validation, tableaux de bord"]
+    mob["Saisie mobile terrain&lt;br/&gt;hors ligne, photos géolocalisées"]
+    pa["Console d'administration&lt;br/&gt;organisation"]
+    pp["Console plateforme&lt;br/&gt;super-administration"]
+  end
+  subgraph CORE["Services métier"]
+    ref["Référentiel des résultats&lt;br/&gt;arbre, phasage, cibles, budgets"]
+    sai["Saisie et validation&lt;br/&gt;avancement, décaissements"]
+    calc["Moteur de calcul&lt;br/&gt;APP, TCB, IEB, KPI GAR"]
+    alr["Alertes et contrôles&lt;br/&gt;de cohérence"]
+  end
+  subgraph ADM["Services d'administration"]
+    acc["Comptes et habilitations"]
+    par["Paramétrage fonctionnel"]
+    ten["Gestion des organisations"]
+  end
+  subgraph TRANS["Services transverses"]
+    notif["Notifications&lt;br/&gt;courriel, SMS, in-app"]
+    doc["Pièces justificatives"]
+    aud["Journal d'audit"]
+    bus{{"Bus d'événements"}}
+  end
+  subgraph DATA["Données"]
+    oltp[("Base transactionnelle")]
+    olap[("Base de lecture&lt;br/&gt;consolidations précalculées")]
+    obj[("Stockage objet&lt;br/&gt;preuves, exports")]
+    cache[("Cache")]
+  end
+  bi["Outil BI / rapports"]
+
+  U --> gw
+  gw --> pm & mob & pa & pp
+  pm & mob & pa & pp -. "authentification" .-> kc
+  kc --- dir
+  pm & mob --> ref & sai
+  pm --> olap
+  pa --> acc & par
+  pp --> ten
+  acc -- "API admin" --> kc
+  sai --> bus
+  bus --> calc & alr & aud & notif
+  calc --> olap
+  ref & sai & acc & par & ten --> oltp
+  doc --> obj
+  sai --> doc
+  pm --> cache
+  olap --> bi
+</pre></div>
+
+<h3>3.1 Rôle de chaque bloc</h3>
+<div class="tbl"><table>
+<thead><tr><th>Bloc</th><th>Responsabilité</th><th>Remarques</th></tr></thead>
+<tbody>
+<tr><td>Passerelle API</td><td>Point d'entrée unique, terminaison TLS, routage par organisation, limitation de débit, journalisation des accès.</td><td>Les consoles d'administration peuvent être exposées sur un réseau ou un domaine séparé (accès VPN ou liste blanche d'adresses).</td></tr>
+<tr><td>Portail métier</td><td>Saisie, validation, consultation des tableaux de bord selon le périmètre.</td><td>Interface adaptative, utilisable sur tablette.</td></tr>
+<tr><td>Saisie mobile terrain</td><td>Constat d'avancement sur site, photos géolocalisées et horodatées, fonctionnement hors ligne puis synchronisation.</td><td>La présentation prévoit des visites de terrain pour constater l'avancement physique.</td></tr>
+<tr><td>Référentiel des résultats</td><td>Arbre Programme → Action → Activité (niveaux paramétrables), chaîne ToC et logframe, phasage et jalons, cibles, budgets, affectations.</td><td>Évolue lentement, versionné à chaque révision approuvée.</td></tr>
+<tr><td>Saisie et validation</td><td>Déclarations d'avancement et de décaissement par période, circuit de validation configurable, verrouillage des périodes.</td><td>Publie un événement à chaque validation.</td></tr>
+<tr><td>Moteur de calcul</td><td>Recalcule APP, TCB, IEB et les KPI GAR du nœud validé puis de tous ses ancêtres, écrit les consolidations dans la base de lecture.</td><td>Travaille en tâche de fond, idempotent, rejouable pour une période.</td></tr>
+<tr><td>Alertes et contrôles</td><td>Applique les contrôles de cohérence (§ 2.6), les retards de saisie et les dépassements de seuils.</td><td>Règles paramétrables par organisation.</td></tr>
+<tr><td>Comptes et habilitations</td><td>Création des comptes, rattachement organisationnel, attribution des rôles et des périmètres, contrôle des incompatibilités.</td><td>Pilote Keycloak par son API d'administration ; seul service autorisé à le faire.</td></tr>
+<tr><td>Paramétrage fonctionnel</td><td>Niveaux, modèles de phasage, seuils, périodicité, calendrier, devise, champs personnalisés, circuits de validation, modèles de tableaux de bord.</td><td>Toute modification est tracée et datée ; les paramètres sont versionnés.</td></tr>
+<tr><td>Gestion des organisations</td><td>Création d'un locataire, choix du mode d'isolement, quotas, sauvegardes, supervision.</td><td>Réservée à l'opérateur de la plateforme.</td></tr>
+<tr><td>Journal d'audit</td><td>Trace inaltérable de toute saisie, validation, correction, connexion et changement de paramètre.</td><td>Consultable par les contrôleurs et auditeurs.</td></tr>
+</tbody></table></div>
+
+<h3>3.2 Multi-organisation (multi-tenant)</h3>
+<p>Je recommande un modèle <b>hybride</b> : par défaut, toutes les organisations partagent la même infrastructure avec une étanchéité garantie au niveau de la base de données (chaque ligne porte l'identifiant de l'organisation et la base elle-même refuse toute lecture hors de l'organisation de l'utilisateur connecté). Une organisation qui l'exige, typiquement une administration soumise à une règle de souveraineté, peut recevoir une base dédiée, voire une instance complète sur son propre hébergement, avec le même code et le même paramétrage.</p>
+<div class="tbl"><table>
+<thead><tr><th>Mode</th><th>Isolement</th><th>Coût d'exploitation</th><th>Cas d'usage</th></tr></thead>
+<tbody>
+<tr><td><b>Mutualisé</b> (défaut)</td><td>Logique, contrôlé par la base</td><td>Faible</td><td>Entreprises, agences, ministères sans contrainte d'hébergement</td></tr>
+<tr><td><b>Base dédiée</b></td><td>Physique pour les données, services partagés</td><td>Moyen</td><td>Organisations sensibles, gros volumes</td></tr>
+<tr><td><b>Instance dédiée</b></td><td>Totale, y compris Keycloak</td><td>Élevé</td><td>Hébergement souverain, réseau gouvernemental isolé</td></tr>
+</tbody></table></div>
+<p>Une organisation « tutelle » (par exemple un ministère et ses agences, ou un groupe et ses filiales) peut être déclarée parente d'autres organisations. Elle obtient alors une vue consolidée en lecture sur leurs portefeuilles, sans pouvoir modifier leurs saisies.</p>
+
+<h3>3.3 Séparation des modules d'administration</h3>
+<div class="grid2">
+  <div class="card"><h4>Console plateforme</h4><p>Opérateur de la plateforme. Crée et suspend les organisations, choisit leur mode d'isolement, fixe les quotas, supervise santé et performance. Ne voit pas les données métier des organisations.</p></div>
+  <div class="card"><h4>Administration des accès</h4><p>Par organisation. Crée les comptes ou les importe depuis l'annuaire, gère l'arbre organisationnel, attribue rôles et périmètres. Ne peut pas paramétrer les calculs ni saisir.</p></div>
+  <div class="card"><h4>Administration fonctionnelle</h4><p>Par organisation. Niveaux, modèles de phasage, seuils IEB, périodicité, circuits de validation, champs et tableaux de bord. Ne peut pas créer de comptes ni saisir.</p></div>
+  <div class="card"><h4>Exploitation et audit</h4><p>Par organisation. Consultation du journal d'audit, des connexions, des taux de saisie, réouverture exceptionnelle d'une période (avec double approbation).</p></div>
+</div>
+<p>Cette séparation applique le principe du moindre privilège : aucun administrateur ne peut à la fois se créer un compte, se donner un rôle de saisie et modifier les seuils qui déclenchent les alertes.</p>
+
+<!-- ============ 4 ============ -->
+<h2 id="iam"><span class="n">4</span>Identité, rôles et hiérarchie</h2>
+
+<h3>4.1 Keycloak</h3>
+<ul>
+  <li><b>Un realm par organisation.</b> Chaque organisation peut ainsi brancher son propre annuaire (Active Directory, LDAP) ou son fournisseur d'identité (SAML, OpenID Connect), avoir sa politique de mot de passe et son double facteur. Un realm « plateforme » distinct héberge les super-administrateurs.</li>
+  <li><b>Keycloak authentifie, la plateforme autorise.</b> Keycloak porte l'identité, l'organisation et les rôles globaux dans le jeton. Le périmètre fin (sur quels nœuds de l'arbre l'utilisateur agit) est calculé par la plateforme à partir de ses affectations, car il change trop souvent et dépend de l'arbre des résultats.</li>
+  <li><b>Double facteur obligatoire</b> pour les rôles d'administration, de validation et pour les agents financiers ; optionnel pour les autres, selon la politique de l'organisation.</li>
+  <li><b>Comptes de service</b> distincts pour les intégrations (import budgétaire depuis un système financier, export vers un outil BI).</li>
+</ul>
+
+<div class="diagram"><p class="cap">Connexion et contrôle d'accès à une ressource</p>
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant P as Portail
+  participant K as Keycloak (realm de l'organisation)
+  participant G as Passerelle API
+  participant S as Service métier
+  participant H as Habilitations
+  U->>P: Ouvre la plateforme
+  P->>K: Redirection de connexion
+  K->>K: Vérifie identifiants, annuaire, double facteur
+  K-->>P: Jeton (organisation, rôles, identifiant)
+  P->>G: Requête + jeton
+  G->>G: Valide signature, organisation, quotas
+  G->>S: Requête autorisée
+  S->>H: Périmètre de cet utilisateur ? (mis en cache)
+  H-->>S: Nœuds autorisés et actions permises
+  S-->>U: Données filtrées sur le périmètre
+</pre></div>
+
+<h3>4.2 Deux arbres et le périmètre</h3>
+<p>La hiérarchie des utilisateurs repose sur deux arbres reliés :</p>
+<div class="grid2">
+  <div class="card"><h4>Arbre organisationnel</h4><p>Qui est qui. Ministère → Direction → Service, ou Groupe → Filiale → Département. Sert à rattacher les personnes, à router les validations hiérarchiques et à consolider « par structure ».</p></div>
+  <div class="card"><h4>Arbre des résultats</h4><p>Ce qu'on suit. Impact → Outcome → Programme → Action → Activité → Jalon (niveaux paramétrables). Sert à porter les cibles, les budgets, les saisies et les consolidations.</p></div>
+</div>
+<p>Une <b>affectation</b> dit : telle personne a tel rôle sur tel nœud. Le périmètre en découle automatiquement :</p>
+<div class="diagram"><p class="cap">Exemple : la responsable de l'Action 1.2 voit et valide tout ce qui est en dessous, et alimente ce qui est au-dessus</p>
+<pre class="mermaid">
+flowchart TB
+  PG["Programme 1&lt;br/&gt;Chef de programme"]:::up
+  A11["Action 1.1"]:::other
+  A12["Action 1.2&lt;br/&gt;Responsable d'action (affectation)"]:::me
+  T1["Activité 1.2.1&lt;br/&gt;Agent physique X · Agent financier Y"]:::down
+  T2["Activité 1.2.2&lt;br/&gt;Agent physique Z · Agent financier W"]:::down
+  PG --> A11 & A12
+  A12 --> T1 & T2
+  T1 -. "bottom-up : saisies, validation, remontée" .-> A12
+  A12 -. "bottom-up : consolidation" .-> PG
+  PG == "top-down : cibles, poids, budget" ==> A12
+  A12 == "top-down : répartition, consignes" ==> T1
+  classDef me fill:#0c5f6b,color:#fff,stroke:#0c5f6b
+  classDef down fill:#e1eff1,color:#14232a,stroke:#0c5f6b
+  classDef up fill:#e4ecf8,color:#14232a,stroke:#2457a6
+  classDef other fill:#eeeeee,color:#666,stroke:#cccccc
+</pre></div>
+<div class="tbl"><table>
+<thead><tr><th>Sens</th><th>Ce qui circule</th><th>Qui agit</th></tr></thead>
+<tbody>
+<tr><td><b>Top-down</b></td><td>Création de l'arbre, cibles, poids stratégiques, enveloppes budgétaires, modèles de phasage, calendrier de saisie, consignes, demandes de justification.</td><td>Décideur → Chef de programme → Responsable d'action → Responsable d'activité</td></tr>
+<tr><td><b>Bottom-up</b></td><td>Saisies d'avancement et de décaissement, preuves, validation à chaque niveau, consolidation, alertes, commentaires d'analyse.</td><td>Agents → Responsable d'activité → Responsable d'action → Chef de programme → Décideur</td></tr>
+<tr><td><b>Transversal</b></td><td>Lecture et observations sur tout ou partie du portefeuille, sans droit de modifier.</td><td>Contrôleur S&amp;E, auditeur, bailleur, tutelle</td></tr>
+</tbody></table></div>
+
+<h3>4.3 Catalogue des rôles</h3>
+<div class="tbl"><table>
+<thead><tr><th>Rôle</th><th>Module</th><th>Peut</th><th>Ne peut pas</th></tr></thead>
+<tbody>
+<tr><td>Super-administrateur plateforme</td><td>Console plateforme</td><td>Créer et suspendre des organisations, superviser</td><td>Lire les données métier</td></tr>
+<tr><td>Administrateur des accès</td><td>Administration</td><td>Comptes, arbre organisationnel, affectations</td><td>Paramétrer, saisir, valider</td></tr>
+<tr><td>Administrateur fonctionnel</td><td>Administration</td><td>Niveaux, phasage, seuils, circuits, tableaux de bord</td><td>Créer des comptes, saisir</td></tr>
+<tr><td>Décideur</td><td>Portail</td><td>Tout lire sur son périmètre, arbitrer, valider la planification de haut niveau</td><td>Saisir</td></tr>
+<tr><td>Chef de programme</td><td>Portail</td><td>Construire l'arbre sous son programme, fixer cibles, poids et budgets, valider au niveau programme</td><td>Saisir à l'activité</td></tr>
+<tr><td>Responsable d'action</td><td>Portail</td><td>Répartir, valider les activités, commenter, demander une justification</td><td>Modifier une saisie d'agent</td></tr>
+<tr><td>Responsable d'activité</td><td>Portail</td><td>Planifier jalons, valider en premier niveau</td><td>Saisir les deux mesures</td></tr>
+<tr><td>Agent de suivi physique</td><td>Portail, mobile</td><td>Déclarer l'achèvement des phases et jalons, joindre des preuves</td><td>Voir ou saisir le décaissement avant soumission</td></tr>
+<tr><td>Agent financier</td><td>Portail</td><td>Déclarer engagements et paiements, joindre les pièces comptables</td><td>Voir ou saisir l'avancement avant soumission</td></tr>
+<tr><td>Contrôleur S&amp;E</td><td>Portail, mobile</td><td>Lire, vérifier sur le terrain, émettre des observations, marquer une saisie « contestée »</td><td>Modifier une saisie</td></tr>
+<tr><td>Lecteur externe (bailleur, tutelle)</td><td>Portail</td><td>Lire les consolidations validées sur un périmètre ouvert</td><td>Voir les saisies non validées</td></tr>
+</tbody></table></div>
+<p>Une même personne peut cumuler plusieurs rôles sur des nœuds différents, sauf les paires incompatibles déclarées (agent physique et agent financier sur le même nœud, saisie et validation sur le même nœud, administrateur des accès et tout rôle métier).</p>
+
+<!-- ============ 5 ============ -->
+<h2 id="perf"><span class="n">5</span>Performance stable de 100 à 2 000 utilisateurs</h2>
+<p>2 000 utilisateurs nommés représentent un volume modeste. Le vrai risque est la <b>pointe de fin de période</b> : la veille de la clôture, une grande partie des agents saisissent en même temps pendant que les décideurs consultent. Hypothèse de dimensionnement : 15 à 20 % des utilisateurs actifs simultanément en pointe, soit environ 400 sessions, et une marge de deux fois au-delà.</p>
+<div class="grid2">
+  <div class="card"><h4>1. Séparer écriture et lecture</h4><p>La saisie écrit dans la base transactionnelle. Les tableaux de bord lisent une base de consolidations précalculées. Une consultation de programme lit une ligne déjà calculée, pas des milliers de saisies.</p></div>
+  <div class="card"><h4>2. Calculer à la validation, pas à l'affichage</h4><p>Chaque validation déclenche en tâche de fond le recalcul du nœud et de ses ancêtres. Le coût est proportionnel à la profondeur de l'arbre (cinq ou six niveaux), pas à sa largeur.</p></div>
+  <div class="card"><h4>3. Services sans état, multipliables</h4><p>Aucun service ne garde de session en mémoire. On ajoute des instances quand la charge monte, automatiquement, et on les retire ensuite.</p></div>
+  <div class="card"><h4>4. Cache des périmètres et des référentiels</h4><p>Le périmètre d'un utilisateur et les paramètres de son organisation changent rarement : ils sont mis en cache et invalidés à la modification.</p></div>
+  <div class="card"><h4>5. Fichiers hors de la base</h4><p>Photos et pièces justificatives vont dans un stockage objet, envoyées directement par le navigateur avec une autorisation temporaire. Elles ne transitent pas par les services métier.</p></div>
+  <div class="card"><h4>6. Travaux lourds en file d'attente</h4><p>Exports, rapports PDF, imports budgétaires et recalculs complets passent par une file d'attente traitée par des agents dédiés, sans ralentir les écrans.</p></div>
+</div>
+<div class="tbl"><table>
+<thead><tr><th>Objectif de service</th><th class="num">Cible</th><th>Mesure</th></tr></thead>
+<tbody>
+<tr><td>Ouverture d'un tableau de bord</td><td class="num">&lt; 1,5 s</td><td>95e centile, à 100 comme à 2 000 utilisateurs</td></tr>
+<tr><td>Enregistrement d'une saisie</td><td class="num">&lt; 500 ms</td><td>95e centile</td></tr>
+<tr><td>Délai entre validation et mise à jour des tableaux de bord</td><td class="num">&lt; 60 s</td><td>Consolidation jusqu'au portefeuille</td></tr>
+<tr><td>Disponibilité</td><td class="num">99,5 %</td><td>Hors maintenance planifiée</td></tr>
+<tr><td>Test de charge de référence</td><td class="num">4 000</td><td>Utilisateurs simulés, scénario « veille de clôture »</td></tr>
+</tbody></table></div>
+<p>Le même découpage permet de démarrer petit (deux instances de chaque service) et de grandir sans refonte. Le choix précis de l'orchestrateur et des bases fera partie du document technologique.</p>
+
+<!-- ============ 6 ============ -->
+<h2 id="donnees"><span class="n">6</span>Modèle de données</h2>
+<p>Le modèle est découpé en cinq domaines. Toutes les tables métier portent l'identifiant de l'organisation (<code>tenant_id</code>), une date de création, un auteur et un numéro de version. Les montants sont stockés dans la devise de l'organisation avec la devise d'origine si elle diffère.</p>
+
+<h3>6.1 Organisation, identité et paramétrage</h3>
+<div class="diagram">
+<pre class="mermaid">
+erDiagram
+  TENANT ||--o{ TENANT : "tutelle de"
+  TENANT ||--o{ PARAMETRE : configure
+  TENANT ||--o{ UNITE_ORG : contient
+  TENANT ||--o{ NIVEAU : definit
+  TENANT ||--o{ ROLE : definit
+  UNITE_ORG ||--o{ UNITE_ORG : parent
+  UNITE_ORG ||--o{ UTILISATEUR : rattache
+  UTILISATEUR ||--o{ AFFECTATION : recoit
+  ROLE ||--o{ AFFECTATION : "porte sur"
+  ROLE ||--o{ INCOMPATIBILITE : "role_a / role_b"
+  TENANT {
+    uuid id PK
+    string code
+    string nom
+    string type "public, entreprise_publique, prive"
+    string mode_isolement "mutualise, base_dediee, instance"
+    string realm_keycloak
+    uuid tenant_parent_id FK
+    string devise
+  }
+  PARAMETRE {
+    uuid id PK
+    uuid tenant_id FK
+    string cle "periodicite, def_consomme, seuils_ieb..."
+    json valeur
+    date effet_du
+    int version
+  }
+  UNITE_ORG {
+    uuid id PK
+    uuid tenant_id FK
+    uuid parent_id FK
+    string libelle
+    ltree chemin
+  }
+  NIVEAU {
+    uuid id PK
+    uuid tenant_id FK
+    int rang
+    string libelle "Programme, Action, Activite..."
+    bool porte_saisie
+  }
+  UTILISATEUR {
+    uuid id PK
+    uuid tenant_id FK
+    string keycloak_sub
+    uuid unite_org_id FK
+    string nom
+    string statut
+  }
+  ROLE {
+    uuid id PK
+    uuid tenant_id FK
+    string code
+    string module "plateforme, admin, metier"
+  }
+  AFFECTATION {
+    uuid id PK
+    uuid utilisateur_id FK
+    uuid role_id FK
+    uuid noeud_id FK
+    bool inclut_descendants
+    date debut
+    date fin
+  }
+  INCOMPATIBILITE {
+    uuid role_a FK
+    uuid role_b FK
+    string portee "meme_noeud, global"
+  }
+</pre></div>
+
+<h3>6.2 Chaîne des résultats, phasage et budget</h3>
+<div class="diagram">
+<pre class="mermaid">
+erDiagram
+  NOEUD ||--o{ NOEUD : parent
+  NIVEAU ||--o{ NOEUD : type
+  NOEUD ||--o{ PHASE_NOEUD : "decoupe en"
+  MODELE_PHASAGE ||--o{ PHASE_MODELE : contient
+  PHASE_MODELE ||--o{ PHASE_NOEUD : instancie
+  PHASE_NOEUD ||--o{ JALON : contient
+  NOEUD ||--o{ LIGNE_BUDGET : finance
+  LIGNE_BUDGET ||--o{ REVISION_BUDGET : historise
+  NOEUD ||--o{ INDICATEUR : mesure
+  INDICATEUR ||--o{ CIBLE : vise
+  NOEUD ||--o{ LIEN_RESULTAT : contribue
+  NOEUD {
+    uuid id PK
+    uuid tenant_id FK
+    uuid parent_id FK
+    uuid niveau_id FK
+    string code
+    string libelle
+    string type_resultat "impact, outcome, output, activite"
+    decimal poids_strategique
+    uuid modele_phasage_id FK
+    uuid unite_org_id FK
+    date debut_prevu
+    date fin_prevue
+    string statut "brouillon, planifie, en_cours, clos"
+    ltree chemin
+    int version
+  }
+  MODELE_PHASAGE {
+    uuid id PK
+    uuid tenant_id FK
+    string libelle "Infrastructure, Transformation..."
+  }
+  PHASE_MODELE {
+    uuid id PK
+    uuid modele_id FK
+    int rang
+    string etape "preparation, realisation"
+    string libelle
+    decimal poids_defaut
+  }
+  PHASE_NOEUD {
+    uuid id PK
+    uuid noeud_id FK
+    uuid phase_modele_id FK
+    decimal poids "somme = 100 par noeud"
+    date debut_prevu
+    date fin_prevue
+  }
+  JALON {
+    uuid id PK
+    uuid phase_noeud_id FK
+    string libelle
+    decimal poids_dans_phase
+    date date_prevue
+    bool preuve_requise
+  }
+  LIGNE_BUDGET {
+    uuid id PK
+    uuid noeud_id FK
+    int exercice
+    string source_financement
+    decimal montant_initial
+    decimal montant_revise
+  }
+  REVISION_BUDGET {
+    uuid id PK
+    uuid ligne_id FK
+    decimal ancien
+    decimal nouveau
+    string motif
+    uuid approuve_par FK
+  }
+  INDICATEUR {
+    uuid id PK
+    uuid noeud_id FK
+    string libelle
+    string formule
+    string unite
+    string regle_agregation "somme, ratio, moy_ponderee, somme_dedup"
+    string periodicite
+    string source
+    uuid parent_indicateur_id FK
+  }
+  CIBLE {
+    uuid id PK
+    uuid indicateur_id FK
+    uuid periode_id FK
+    decimal valeur
+  }
+  LIEN_RESULTAT {
+    uuid noeud_source FK
+    uuid noeud_cible FK
+    decimal contribution
+  }
+</pre></div>
+<p><code>LIEN_RESULTAT</code> couvre le cas d'une activité qui contribue à plusieurs résultats (relation non strictement arborescente de la théorie du changement). La consolidation financière, elle, suit uniquement l'arbre principal pour ne jamais compter deux fois un même franc.</p>
+
+<h3>6.3 Saisies, validation et preuves</h3>
+<div class="diagram">
+<pre class="mermaid">
+erDiagram
+  PERIODE ||--o{ DECL_AVANCEMENT : "pour"
+  PERIODE ||--o{ DECL_DECAISSEMENT : "pour"
+  NOEUD ||--o{ DECL_AVANCEMENT : recoit
+  NOEUD ||--o{ DECL_DECAISSEMENT : recoit
+  DECL_AVANCEMENT ||--o{ LIGNE_AVANCEMENT : detaille
+  LIGNE_AVANCEMENT }o--|| PHASE_NOEUD : "phase"
+  LIGNE_AVANCEMENT }o--o| JALON : "jalon franchi"
+  LIGNE_BUDGET ||--o{ DECL_DECAISSEMENT : impute
+  DECL_AVANCEMENT ||--o{ VALIDATION : suit
+  DECL_DECAISSEMENT ||--o{ VALIDATION : suit
+  DECL_AVANCEMENT ||--o{ PIECE : justifie
+  DECL_DECAISSEMENT ||--o{ PIECE : justifie
+  DECL_AVANCEMENT ||--o{ OBSERVATION : "controle"
+  INDICATEUR ||--o{ REALISATION : mesure
+  PERIODE {
+    uuid id PK
+    uuid tenant_id FK
+    string type "mois, trimestre, semestre"
+    date debut
+    date fin
+    date limite_saisie
+    string statut "ouverte, en_validation, cloturee"
+  }
+  DECL_AVANCEMENT {
+    uuid id PK
+    uuid noeud_id FK
+    uuid periode_id FK
+    uuid agent_id FK
+    string statut
+    int version
+    uuid remplace_id FK
+    string commentaire
+  }
+  LIGNE_AVANCEMENT {
+    uuid id PK
+    uuid decl_id FK
+    uuid phase_noeud_id FK
+    uuid jalon_id FK
+    decimal taux_achevement
+    string mode "estime, jalons"
+  }
+  DECL_DECAISSEMENT {
+    uuid id PK
+    uuid noeud_id FK
+    uuid periode_id FK
+    uuid ligne_budget_id FK
+    uuid agent_id FK
+    decimal montant_engage
+    decimal montant_liquide
+    decimal montant_paye
+    string reference_comptable
+    string statut
+    int version
+  }
+  VALIDATION {
+    uuid id PK
+    string objet_type
+    uuid objet_id
+    int etape
+    uuid validateur_id FK
+    string decision "valide, rejete, a_completer"
+    string motif
+    timestamp horodatage
+  }
+  PIECE {
+    uuid id PK
+    string objet_type
+    uuid objet_id
+    string cle_stockage
+    string empreinte_sha256
+    point geolocalisation
+    timestamp prise_de_vue
+  }
+  OBSERVATION {
+    uuid id PK
+    uuid decl_id FK
+    uuid controleur_id FK
+    string constat
+    decimal taux_constate
+    string suite "confirme, conteste"
+  }
+  REALISATION {
+    uuid id PK
+    uuid indicateur_id FK
+    uuid periode_id FK
+    decimal numerateur
+    decimal denominateur
+    decimal valeur
+    string statut
+  }
+</pre></div>
+<p>La déclaration d'avancement et la déclaration de décaissement sont deux tables séparées, saisies par deux agents différents, sans clé l'une vers l'autre. Elles ne se rejoignent que dans la consolidation, par le couple nœud et période.</p>
+
+<h3>6.4 Consolidation, alertes et audit</h3>
+<div class="diagram">
+<pre class="mermaid">
+erDiagram
+  NOEUD ||--o{ CONSOLIDATION : "par periode"
+  PERIODE ||--o{ CONSOLIDATION : ""
+  CONSOLIDATION ||--o{ ALERTE : declenche
+  REGLE_ALERTE ||--o{ ALERTE : produit
+  CONSOLIDATION {
+    uuid noeud_id PK
+    uuid periode_id PK
+    decimal app_strategique
+    decimal app_budgetaire
+    decimal app_prevu
+    decimal budget_reference
+    decimal montant_engage
+    decimal montant_paye
+    decimal tcb
+    decimal ieb
+    string bande_ieb
+    decimal completude_saisie
+    int nb_enfants_en_alerte
+    int version_calcul
+    timestamp calcule_le
+  }
+  REGLE_ALERTE {
+    uuid id PK
+    uuid tenant_id FK
+    string code
+    json condition
+    string gravite
+    string destinataires
+  }
+  ALERTE {
+    uuid id PK
+    uuid noeud_id FK
+    uuid periode_id FK
+    uuid regle_id FK
+    string statut "ouverte, prise_en_charge, close"
+    string commentaire
+  }
+  JOURNAL_AUDIT {
+    bigint id PK
+    uuid tenant_id
+    uuid acteur_id
+    string action
+    string objet_type
+    uuid objet_id
+    json avant
+    json apres
+    timestamp horodatage
+    string hash_chaine
+  }
+</pre></div>
+<p><code>CONSOLIDATION</code> est la table que lisent les tableaux de bord : une ligne par nœud et par période, à tous les niveaux, ce qui garantit l'affichage instantané. Elle conserve aussi la courbe prévue (<code>app_prevu</code>, issue des dates de jalons) pour tracer la courbe en S. Le journal d'audit chaîne chaque entrée à la précédente par empreinte, ce qui rend toute altération détectable.</p>
+
+<h3>6.5 Cycle de vie d'une déclaration</h3>
+<div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+  [*] --> Brouillon : agent ouvre la période
+  Brouillon --> Soumise : agent soumet (preuves jointes)
+  Soumise --> A_completer : validateur demande un complément
+  A_completer --> Soumise : agent complète
+  Soumise --> Validee_N1 : responsable d'activité valide
+  Validee_N1 --> Validee : responsable d'action valide
+  Soumise --> Rejetee : rejet motivé
+  Rejetee --> Brouillon : nouvelle version
+  Validee --> Contestee : contrôleur S&amp;E conteste après visite
+  Contestee --> Brouillon : correction motivée (nouvelle version)
+  Validee --> Figee : clôture de période
+  Figee --> [*]
+</pre></div>
+<p>Le nombre d'étapes de validation est un paramètre du circuit : une petite entreprise peut se contenter d'un seul niveau, une administration en voudra deux ou trois.</p>
+
+<!-- ============ 7 ============ -->
+<h2 id="flux"><span class="n">7</span>Flux par type d'utilisateur</h2>
+
+<h3>7.1 Mise en service d'une organisation (administration)</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph SP["Super-administrateur plateforme"]
+    s1["Crée l'organisation&lt;br/&gt;type, mode d'isolement, devise"] --> s2["Création automatique&lt;br/&gt;du realm Keycloak"]
+    s2 --> s3["Désigne l'administrateur&lt;br/&gt;des accès initial"]
+  end
+  subgraph AA["Administrateur des accès"]
+    a1["Branche l'annuaire&lt;br/&gt;ou importe les comptes"] --> a2["Construit l'arbre&lt;br/&gt;organisationnel"]
+    a2 --> a3["Crée l'administrateur&lt;br/&gt;fonctionnel"]
+  end
+  subgraph AF["Administrateur fonctionnel"]
+    f1["Nomme les niveaux&lt;br/&gt;Programme, Action, Activité"] --> f2["Modèles de phasage&lt;br/&gt;et poids par défaut"]
+    f2 --> f3["Seuils IEB, définition&lt;br/&gt;du consommé, périodicité"]
+    f3 --> f4["Circuits de validation&lt;br/&gt;et règles d'alerte"]
+  end
+  s3 --> a1
+  a3 --> f1
+  f4 --> go(["Organisation prête&lt;br/&gt;pour la planification"])
+</pre></div>
+
+<h3>7.2 Planification descendante (top-down)</h3>
+<div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor D as Décideur
+  actor CP as Chef de programme
+  actor RA as Responsable d'action
+  actor RT as Responsable d'activité
+  actor AC as Admin. des accès
+  D->>CP: Fixe objectifs stratégiques et enveloppe du programme
+  CP->>CP: Crée les actions, poids stratégiques, cibles, budgets
+  CP->>RA: Notifie l'action à détailler
+  RA->>RA: Crée les activités, choisit le modèle de phasage
+  RA->>RT: Confie l'activité
+  RT->>RT: Ajuste les poids de phases, définit les jalons et dates
+  RT->>AC: Demande l'affectation d'un agent physique et d'un agent financier
+  AC->>AC: Contrôle d'incompatibilité puis affectation
+  RT->>RA: Soumet la planification
+  RA->>CP: Valide
+  CP->>D: Programme planifié (référence de base figée)
+</pre></div>
+<p>La planification validée devient la <b>référence de base</b>. Toute modification ultérieure de poids, de dates ou de budget passe par une révision approuvée et versionnée, sinon on pourrait améliorer un taux en changeant les poids en cours de route.</p>
+
+<h3>7.3 Saisie et remontée par période (bottom-up)</h3>
+<div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant SYS as Plateforme
+  actor AP as Agent de suivi physique
+  actor AF as Agent financier
+  actor RT as Responsable d'activité
+  actor RA as Responsable d'action
+  participant CALC as Moteur de calcul
+  participant AL as Alertes
+  SYS->>AP: Ouverture de la période, rappel
+  SYS->>AF: Ouverture de la période, rappel
+  par Saisies indépendantes
+    AP->>SYS: Achèvement des phases et jalons + photos, PV
+  and
+    AF->>SYS: Engagé, liquidé, payé + pièces comptables
+  end
+  SYS->>RT: Les deux déclarations sont soumises
+  RT->>RT: Voit avancement et décaissement côte à côte, IEB provisoire
+  alt Incohérence
+    RT->>AP: Demande de complément
+  else Cohérent
+    RT->>RA: Valide en premier niveau
+  end
+  RA->>SYS: Valide
+  SYS->>CALC: Événement « déclaration validée »
+  CALC->>CALC: Recalcule l'activité puis l'action, le programme, le portefeuille
+  CALC->>AL: Applique les contrôles de cohérence
+  AL-->>RA: Alerte si IEB critique ou écart de planning
+</pre></div>
+
+<h3>7.4 Agent de suivi physique et agent financier, côte à côte</h3>
+<div class="grid2">
+<div class="diagram" style="margin:0"><p class="cap">Agent de suivi physique</p>
+<pre class="mermaid">
+flowchart TB
+  p1["Ouvre « Mes saisies »"] --> p2["Choisit l'activité&lt;br/&gt;et la période"]
+  p2 --> p3{"Jalons&lt;br/&gt;définis ?"}
+  p3 -- oui --> p4["Coche les jalons franchis"]
+  p3 -- non --> p5["Estime le % par phase"]
+  p4 & p5 --> p6["Joint preuves&lt;br/&gt;photo, PV, rapport"]
+  p6 --> p7["Soumet"]
+  p7 --> p8["Suit le statut,&lt;br/&gt;répond aux demandes"]
+</pre></div>
+<div class="diagram" style="margin:0"><p class="cap">Agent financier</p>
+<pre class="mermaid">
+flowchart TB
+  f1["Ouvre « Mes saisies »"] --> f2["Choisit l'activité&lt;br/&gt;et la ligne budgétaire"]
+  f2 --> f3{"Import du système&lt;br/&gt;financier ?"}
+  f3 -- oui --> f4["Contrôle les montants&lt;br/&gt;pré-remplis"]
+  f3 -- non --> f5["Saisit engagé,&lt;br/&gt;liquidé, payé"]
+  f4 & f5 --> f6["Joint pièces&lt;br/&gt;comptables"]
+  f6 --> f7["Soumet"]
+  f7 --> f8["Suit le statut,&lt;br/&gt;répond aux demandes"]
+</pre></div>
+</div>
+
+<h3>7.5 Contrôleur S&amp;E : vérification et corrélation</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  c1["Liste des alertes&lt;br/&gt;et IEB hors bande"] --> c2["Analyse du nuage&lt;br/&gt;APP / TCB"]
+  c2 --> c3{"Vérification&lt;br/&gt;terrain utile ?"}
+  c3 -- oui --> c4["Planifie la mission"] --> c5["Constat sur site&lt;br/&gt;mobile hors ligne"]
+  c5 --> c6{"Constat conforme&lt;br/&gt;à la saisie ?"}
+  c6 -- oui --> c7["Confirme"]
+  c6 -- non --> c8["Conteste avec taux constaté"] --> c9["Correction motivée&lt;br/&gt;par l'agent"]
+  c3 -- non --> c10["Observation écrite&lt;br/&gt;au responsable"]
+  c7 & c9 & c10 --> c11["Rapport de contrôle&lt;br/&gt;de la période"]
+</pre></div>
+
+<h3>7.6 Décideur</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  d1["Tableau de bord&lt;br/&gt;portefeuille"] --> d2["Repère les programmes&lt;br/&gt;en alerte"]
+  d2 --> d3["Descend : programme&lt;br/&gt;puis action puis activité"]
+  d3 --> d4["Lit analyse et&lt;br/&gt;commentaires"]
+  d4 --> d5{"Décision"}
+  d5 --> d6["Demande de justification"]
+  d5 --> d7["Révision budgétaire&lt;br/&gt;ou de priorité"]
+  d5 --> d8["Export de rapport&lt;br/&gt;conseil, bailleur"]
+</pre></div>
+
+<!-- ============ 8 ============ -->
+<h2 id="dashboards"><span class="n">8</span>Tableaux de bord</h2>
+<p>Chaque tableau de bord est filtré automatiquement sur le périmètre de l'utilisateur et lit la table de consolidation. Les maquettes ci-dessous utilisent des <span class="examp">données d'exemple</span>.</p>
+
+<h3>8.1 Qui voit quoi, à quel niveau</h3>
+<div class="tbl"><table class="matrix">
+<thead><tr><th>Catégorie</th><th>Portefeuille</th><th>Programme</th><th>Action</th><th>Activité</th><th>Accent principal</th></tr></thead>
+<tbody>
+<tr><td>Décideur</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot half"></span></td><td><span class="dot half"></span></td><td style="text-align:left">Synthèse, alertes, arbitrage</td></tr>
+<tr><td>Chef de programme</td><td></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot half"></span></td><td style="text-align:left">Pilotage, écarts au plan, budget</td></tr>
+<tr><td>Responsable d'action</td><td></td><td><span class="dot half"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td style="text-align:left">Validation, complétude, retards</td></tr>
+<tr><td>Responsable d'activité</td><td></td><td></td><td><span class="dot half"></span></td><td><span class="dot"></span></td><td style="text-align:left">Jalons, phases, preuves</td></tr>
+<tr><td>Agent physique / financier</td><td></td><td></td><td></td><td><span class="dot"></span></td><td style="text-align:left">Tâches de saisie, échéances</td></tr>
+<tr><td>Contrôleur S&amp;E</td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td><span class="dot"></span></td><td style="text-align:left">Corrélation, anomalies, contrôles</td></tr>
+<tr><td>Administrateurs</td><td colspan="4" style="text-align:center;color:var(--muted)">Aucun accès aux données métier</td><td style="text-align:left">Comptes, paramétrage, exploitation</td></tr>
+</tbody></table></div>
+<p class="legend"><span style="--c:var(--accent)">Tableau de bord principal</span><span style="--c:transparent;outline:2px solid var(--accent);outline-offset:-2px;border-radius:50%">Accès en descente (drill-down)</span></p>
+
+<h3>8.2 Niveau Programme · Décideur et chef de programme</h3>
+<div class="mock">
+  <div class="mock-h"><div><b>Programme 1 · Infrastructures et services numériques</b><div class="sub">T3 2026 · consolidé au 30 septembre · 4 actions, 17 activités</div></div><span class="examp">Données d'exemple</span></div>
+  <div class="mock-b">
+    <div class="kpis">
+      <div class="kpi"><div class="k">Avancement physique</div><div class="v">38,6 %</div><div class="d">prévu 46,0 % · écart −7,4 pts</div></div>
+      <div class="kpi"><div class="k">Consommation budgétaire</div><div class="v">33,1 %</div><div class="d">4 120 M payés sur 12 450 M</div></div>
+      <div class="kpi"><div class="k">Efficience (IEB)</div><div class="v">1,04</div><div class="d"><span class="pill p-ok">Aligné</span></div></div>
+      <div class="kpi"><div class="k">Complétude des saisies</div><div class="v">94 %</div><div class="d">1 activité sans saisie financière</div></div>
+    </div>
+    <div class="split">
+      <div class="panel"><p class="t">Courbe en S : avancement prévu et réalisé</p>
+        <svg viewBox="0 0 420 200" width="100%" role="img" aria-label="Courbe prévue et réalisée de janvier à septembre">
+          <g stroke="var(--line)" stroke-width="1"><line x1="40" y1="20" x2="410" y2="20"/><line x1="40" y1="70" x2="410" y2="70"/><line x1="40" y1="120" x2="410" y2="120"/><line x1="40" y1="170" x2="410" y2="170"/></g>
+          <text x="32" y="174" font-size="10" text-anchor="end">0</text><text x="32" y="124" font-size="10" text-anchor="end">20</text><text x="32" y="74" font-size="10" text-anchor="end">40</text><text x="32" y="24" font-size="10" text-anchor="end">60 %</text>
+          <polyline fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4" points="40,170 86,165 132,157 178,145 224,130 270,115 316,98 362,72 408,55"/>
+          <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="40,170 86,168 132,161 178,152 224,140 270,127 316,113 362,93 408,73.5"/>
+          <circle cx="408" cy="73.5" r="4" fill="var(--accent)"/><circle cx="408" cy="55" r="3" fill="var(--muted)"/>
+          <text x="40" y="192" font-size="10">janv.</text><text x="224" y="192" font-size="10" text-anchor="middle">mai</text><text x="408" y="192" font-size="10" text-anchor="end">sept.</text>
+        </svg>
+        <div class="legend"><span style="--c:var(--accent)">Réalisé 38,6 %</span><span style="--c:var(--muted)">Prévu 46,0 %</span></div>
+      </div>
+      <div class="panel"><p class="t">Actions : APP et TCB</p>
+        <div class="tbl" style="margin:0;border:0"><table>
+          <thead><tr><th>Action</th><th>APP</th><th>TCB</th><th>IEB</th></tr></thead>
+          <tbody>
+            <tr><td>1.1 Connectivité</td><td><div class="bar"><i style="width:52%"></i></div>52 %</td><td><div class="bar fin"><i style="width:47%"></i></div>47 %</td><td><span class="pill p-info">1,11</span></td></tr>
+            <tr><td>1.2 Infrastructures</td><td><div class="bar"><i style="width:35%"></i></div>35 %</td><td><div class="bar fin"><i style="width:26%"></i></div>26 %</td><td><span class="pill p-info">1,23</span></td></tr>
+            <tr><td>1.3 Services en ligne</td><td><div class="bar"><i style="width:29%"></i></div>29 %</td><td><div class="bar fin"><i style="width:31%"></i></div>31 %</td><td><span class="pill p-ok">0,96</span></td></tr>
+            <tr><td>1.4 Compétences</td><td><div class="bar"><i style="width:18%"></i></div>18 %</td><td><div class="bar fin"><i style="width:27%"></i></div>27 %</td><td><span class="pill p-bad">0,67</span></td></tr>
+          </tbody></table></div>
+      </div>
+    </div>
+    <div class="panel"><p class="t">Alertes ouvertes</p>
+      <div class="tbl" style="margin:0;border:0"><table><tbody>
+        <tr><td><span class="pill p-bad">Critique</span></td><td>Activité 1.4.2 · Formation des agents : IEB 0,58, décaissements sans progression depuis 2 trimestres</td><td>Resp. action 1.4</td></tr>
+        <tr><td><span class="pill p-bad">Critique</span></td><td>Activité 1.2.1 · Intranet 12 sites : IEB 0,81, dépenses en avance sur les sites réceptionnés</td><td>Resp. action 1.2</td></tr>
+        <tr><td><span class="pill p-info">À vérifier</span></td><td>Activité 1.1.3 · Fibre régionale : avancement 60 % sans paiement saisi</td><td>Agent financier</td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+<p>Le <b>portefeuille</b> (décideur au sommet) reprend exactement cette structure, avec les programmes à la place des actions et une carte de chaleur programme × trimestre de l'IEB.</p>
+
+<h3>8.3 Niveau Action · Responsable d'action</h3>
+<div class="mock">
+  <div class="mock-h"><div><b>Action 1.2 · Infrastructures numériques</b><div class="sub">T3 2026 · 5 activités · 3 déclarations à valider</div></div><span class="examp">Données d'exemple</span></div>
+  <div class="mock-b">
+    <div class="kpis">
+      <div class="kpi"><div class="k">APP stratégique</div><div class="v">34,8 %</div><div class="d">prévu 40 %</div></div>
+      <div class="kpi"><div class="k">TCB</div><div class="v">26,4 %</div><div class="d">660 M sur 2 500 M</div></div>
+      <div class="kpi"><div class="k">IEB</div><div class="v">1,23</div><div class="d"><span class="pill p-info">À vérifier</span></div></div>
+      <div class="kpi"><div class="k">À valider</div><div class="v">3</div><div class="d">clôture dans 4 jours</div></div>
+    </div>
+    <div class="split">
+      <div class="panel"><p class="t">Corrélation APP / TCB par activité</p>
+        <svg viewBox="0 0 320 240" width="100%" role="img" aria-label="Nuage de points avancement contre consommation, avec bande d'alignement">
+          <polygon points="40,200 287.6,20 300,20 300,29" fill="var(--ok-bg)"/>
+          <g stroke="var(--line)"><line x1="40" y1="200" x2="300" y2="200"/><line x1="40" y1="200" x2="40" y2="20"/></g>
+          <line x1="40" y1="200" x2="300" y2="20" stroke="var(--ok)" stroke-dasharray="4 4"/>
+          <text x="170" y="228" font-size="10" text-anchor="middle">TCB (consommation)</text>
+          <text x="14" y="110" font-size="10" text-anchor="middle" transform="rotate(-90 14 110)">APP (avancement)</text>
+          <text x="40" y="214" font-size="9" text-anchor="middle">0</text><text x="300" y="214" font-size="9" text-anchor="middle">100 %</text>
+          <circle cx="175" cy="124" r="7" fill="var(--bad)"/><text x="186" y="128" font-size="10">1.2.1</text>
+          <circle cx="92" cy="146" r="9" fill="var(--info)"/><text x="104" y="141" font-size="10">1.2.2</text>
+          <circle cx="118" cy="148" r="6" fill="var(--ok)"/><text x="128" y="160" font-size="10">1.2.3</text>
+          <circle cx="66" cy="184" r="5" fill="var(--warn)"/><text x="74" y="194" font-size="10">1.2.4</text>
+          <circle cx="209" cy="78" r="6" fill="var(--ok)"/><text x="220" y="82" font-size="10">1.2.5</text>
+        </svg>
+        <div class="legend"><span style="--c:var(--ok-bg)">Bande d'alignement IEB 0,95–1,05</span><span style="--c:var(--bad)">Sous la diagonale : surconsommation</span></div>
+      </div>
+      <div class="panel"><p class="t">Validation et complétude</p>
+        <div class="tbl" style="margin:0;border:0"><table>
+          <thead><tr><th>Activité</th><th>Physique</th><th>Financier</th></tr></thead>
+          <tbody>
+            <tr><td>1.2.1 Intranet</td><td><span class="pill p-warn">À valider</span></td><td><span class="pill p-warn">À valider</span></td></tr>
+            <tr><td>1.2.2 Centre de données</td><td><span class="pill p-ok">Validée</span></td><td><span class="pill p-ok">Validée</span></td></tr>
+            <tr><td>1.2.3 Messagerie</td><td><span class="pill p-ok">Validée</span></td><td><span class="pill p-warn">À valider</span></td></tr>
+            <tr><td>1.2.4 Sécurité</td><td><span class="pill p-bad">En retard</span></td><td><span class="pill p-ok">Validée</span></td></tr>
+            <tr><td>1.2.5 Cloud gouv.</td><td><span class="pill p-ok">Validée</span></td><td><span class="pill p-ok">Validée</span></td></tr>
+          </tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3>8.4 Niveau Activité · Responsable d'activité</h3>
+<div class="mock">
+  <div class="mock-h"><div><b>Activité 1.2.1 · Déploiement de l'intranet sur 12 sites</b><div class="sub">Modèle Infrastructure ajusté · budget révisé 500 M</div></div><span class="examp">Données d'exemple</span></div>
+  <div class="mock-b">
+    <div class="kpis">
+      <div class="kpi"><div class="k">APP</div><div class="v">42,1 %</div><div class="d">prévu 50 %</div></div>
+      <div class="kpi"><div class="k">TCB</div><div class="v">52,0 %</div><div class="d">engagé 410 M · payé 260 M</div></div>
+      <div class="kpi"><div class="k">IEB</div><div class="v">0,81</div><div class="d"><span class="pill p-bad">Critique</span></div></div>
+      <div class="kpi"><div class="k">Prochain jalon</div><div class="v" style="font-size:18px">Site 6</div><div class="d">prévu le 15 octobre</div></div>
+    </div>
+    <div class="panel"><p class="t">Phases : poids (largeur) et achèvement (remplissage)</p>
+      <div class="phases" role="img" aria-label="P1 10 % achevée, P2 5 % achevée, P3 65 % à 41,7 %, P4 20 % non démarrée">
+        <div style="flex:10"><i style="width:100%"></i><span style="color:var(--on-accent)">P1</span></div>
+        <div style="flex:5"><i style="width:100%"></i><span style="color:var(--on-accent)">P2</span></div>
+        <div style="flex:65"><i style="width:41.7%"></i><span style="color:var(--on-accent)">P3 · 5 sites sur 12</span></div>
+        <div style="flex:20"><i style="width:0"></i><span>P4</span></div>
+      </div>
+    </div>
+    <div class="split">
+      <div class="panel"><p class="t">Jalons de la phase P3</p>
+        <div class="tbl" style="margin:0;border:0"><table>
+          <thead><tr><th>Jalon</th><th>Prévu</th><th>Statut</th><th>Preuve</th></tr></thead>
+          <tbody>
+            <tr><td>Sites 1 à 4</td><td>juin</td><td><span class="pill p-ok">Validé</span></td><td>4 PV</td></tr>
+            <tr><td>Site 5</td><td>août</td><td><span class="pill p-ok">Validé</span></td><td>PV, 6 photos</td></tr>
+            <tr><td>Site 6</td><td>sept.</td><td><span class="pill p-bad">En retard</span></td><td>aucune</td></tr>
+            <tr><td>Sites 7 à 12</td><td>oct. à déc.</td><td><span class="pill p-info">À venir</span></td><td></td></tr>
+          </tbody></table></div>
+      </div>
+      <div class="panel"><p class="t">Décaissements par trimestre (M)</p>
+        <svg viewBox="0 0 300 160" width="100%" role="img" aria-label="Payé par trimestre : T1 40, T2 90, T3 130">
+          <line x1="30" y1="130" x2="290" y2="130" stroke="var(--line)"/>
+          <rect x="55" y="114.4" width="44" height="15.6" fill="var(--info)"/><rect x="135" y="94.9" width="44" height="35.1" fill="var(--info)"/><rect x="215" y="79.3" width="44" height="50.7" fill="var(--info)"/>
+          <text x="77" y="108" font-size="10" text-anchor="middle">40</text><text x="157" y="89" font-size="10" text-anchor="middle">90</text><text x="237" y="73" font-size="10" text-anchor="middle">130</text>
+          <text x="77" y="146" font-size="10" text-anchor="middle">T1</text><text x="157" y="146" font-size="10" text-anchor="middle">T2</text><text x="237" y="146" font-size="10" text-anchor="middle">T3</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3>8.5 Agents de saisie</h3>
+<div class="grid2">
+  <div class="mock" style="margin:0">
+    <div class="mock-h"><b>Mes saisies · Agent de suivi physique</b><span class="examp">Exemple</span></div>
+    <div class="mock-b">
+      <div class="tbl" style="margin:0;border:0"><table>
+        <thead><tr><th>Activité</th><th>Échéance</th><th>Statut</th></tr></thead>
+        <tbody>
+          <tr><td>1.2.1 Intranet</td><td>dans 4 j</td><td><span class="pill p-warn">Brouillon</span></td></tr>
+          <tr><td>1.2.4 Sécurité</td><td>dépassée</td><td><span class="pill p-bad">À compléter</span></td></tr>
+          <tr><td>1.3.2 Portail citoyen</td><td>dans 4 j</td><td><span class="pill p-ok">Soumise</span></td></tr>
+        </tbody></table></div>
+      <p style="margin:0;font-size:13px;color:var(--muted)">Pas de montant visible. Raccourci « Constat terrain » vers la saisie mobile.</p>
+    </div>
+  </div>
+  <div class="mock" style="margin:0">
+    <div class="mock-h"><b>Mes saisies · Agent financier</b><span class="examp">Exemple</span></div>
+    <div class="mock-b">
+      <div class="tbl" style="margin:0;border:0"><table>
+        <thead><tr><th>Ligne budgétaire</th><th class="num">Disponible</th><th>Statut</th></tr></thead>
+        <tbody>
+          <tr><td>1.2.1 · Équipements</td><td class="num">240 M</td><td><span class="pill p-warn">Import à contrôler</span></td></tr>
+          <tr><td>1.2.3 · Prestations</td><td class="num">85 M</td><td><span class="pill p-ok">Soumise</span></td></tr>
+          <tr><td>1.4.2 · Formation</td><td class="num">12 M</td><td><span class="pill p-info">À saisir</span></td></tr>
+        </tbody></table></div>
+      <p style="margin:0;font-size:13px;color:var(--muted)">Pas de taux d'avancement visible avant soumission.</p>
+    </div>
+  </div>
+</div>
+
+<h3>8.6 Contrôleur S&amp;E</h3>
+<div class="card">
+  <ul>
+    <li><b>Nuage de corrélation APP / TCB</b> sur tout le portefeuille, filtrable par programme, structure, source de financement, avec la bande d'alignement IEB.</li>
+    <li><b>Registre des anomalies</b> : les cinq contrôles de cohérence (§ 2.6), triés par gravité et montant en jeu.</li>
+    <li><b>Qualité des données</b> : complétude par structure, taux de rejets, délais moyens de validation, part de jalons avec preuve.</li>
+    <li><b>Plan de contrôle terrain</b> : missions planifiées, sites visités, écarts entre taux déclaré et taux constaté.</li>
+    <li><b>Indicateurs GAR</b> : outputs, outcomes, impact avec cibles et réalisations, consolidés selon leur règle d'agrégation.</li>
+  </ul>
+</div>
+
+<h3>8.7 Administrateurs</h3>
+<div class="grid2">
+  <div class="card"><h4>Administrateur des accès</h4><ul><li>Comptes actifs, en attente, désactivés</li><li>Affectations par nœud, nœuds sans agent physique ou sans agent financier</li><li>Conflits d'incompatibilité détectés</li><li>Connexions et échecs de connexion</li></ul></div>
+  <div class="card"><h4>Administrateur fonctionnel</h4><ul><li>Modèles de phasage et leur usage</li><li>Paramètres en vigueur et historique des changements</li><li>Périodes ouvertes et clôturées</li><li>Règles d'alerte et volume d'alertes produites</li></ul></div>
+  <div class="card"><h4>Super-administrateur plateforme</h4><ul><li>Organisations, mode d'isolement, quotas</li><li>Temps de réponse au 95e centile, erreurs, charge</li><li>Sauvegardes et restaurations testées</li><li>Retard de la file de calcul</li></ul></div>
+</div>
+
+<!-- ============ 9 ============ -->
+<h2 id="decisions"><span class="n">9</span>Décisions à valider</h2>
+<p>Ces points changent le comportement de la plateforme. J'ai pris une option par défaut pour avancer ; dites-moi celles que vous souhaitez modifier.</p>
+<div class="tbl"><table>
+<thead><tr><th>Sujet</th><th>Option retenue par défaut</th><th>Alternative</th></tr></thead>
+<tbody>
+<tr><td>Pondération de l'APP au niveau parent</td><td>Poids stratégique fixé par le niveau supérieur, APP budgétaire calculé à part pour l'IEB</td><td>Pondération par le budget uniquement (plus simple, mais contraire à l'esprit de la présentation)</td></tr>
+<tr><td>Définition du « consommé »</td><td>Montant payé, engagé affiché à côté</td><td>Engagé ou liquidé</td></tr>
+<tr><td>Budget de référence</td><td>Budget révisé approuvé, avec historique</td><td>Budget initial</td></tr>
+<tr><td>Bornes IEB</td><td>&gt; 1,05 · 0,95 à 1,05 · 0,85 à 0,95 · &lt; 0,85</td><td>Autres bornes par organisation</td></tr>
+<tr><td>Niveau portant les phases et les saisies</td><td>Le niveau le plus bas de l'arbre (Activité par défaut), paramétrable</td><td>Saisie possible à plusieurs niveaux</td></tr>
+<tr><td>Multi-organisation</td><td>Mutualisé par défaut, base ou instance dédiée sur option</td><td>Instance dédiée pour chaque organisation</td></tr>
+<tr><td>Keycloak</td><td>Un realm par organisation</td><td>Un realm unique avec groupes par organisation</td></tr>
+<tr><td>Périodicité de saisie</td><td>Trimestrielle, paramétrable (mensuelle pour l'opérationnel)</td><td>Mensuelle partout</td></tr>
+<tr><td>Saisie mobile hors ligne</td><td>Incluse dès la première version pour les constats terrain</td><td>Reportée à une version ultérieure</td></tr>
+</tbody></table></div>
+<h3>Étape suivante</h3>
+<p>Une fois ces choix confirmés : document technologique (langages et cadres applicatifs, PostgreSQL et ses extensions, stockage objet MinIO, cache, bus d'événements, outil BI, déploiement et observabilité), puis découpage en lots de développement.</p>
+
+<footer>SEAP · Document de conception v0.1 · 27 novembre 2026. Les chiffres des maquettes sont des exemples et ne représentent aucun portefeuille réel.</footer>
+</main>
+</div>
