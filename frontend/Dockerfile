@@ -1,5 +1,5 @@
-# --- construction
-FROM node:20-alpine AS build
+# --- construction (sur l'architecture de la machine de build : le résultat est indépendant du processeur)
+FROM --platform=$BUILDPLATFORM node:20-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci

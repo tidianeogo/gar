@@ -61,6 +61,9 @@ jobs:
         run: |
           echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
           echo "version=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      # images pour serveurs Intel/AMD (amd64) et ARM (arm64) : la compilation se fait une seule fois en natif,
+      # seule l'étape finale (copie du jar / des fichiers statiques) est assemblée pour chaque processeur
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -71,6 +74,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: backend
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ steps.nom.outputs.image }}/backend:${{ steps.nom.outputs.version }}
@@ -81,6 +85,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: frontend
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ steps.nom.outputs.image }}/frontend:${{ steps.nom.outputs.version }}
