@@ -16,13 +16,13 @@ import { LogoComponent } from '../../shared/logo.component';
       <gar-logo [clair]="true" />
       <div class="accroche">
         <div class="surtitre clair"><span class="num">01</span>Gestion axée sur les résultats</div>
-        <h1>Mesurer ce qui est réalisé.<br>Suivre ce qui est dépensé.<br><span class="degrade">Décider sur des faits.</span></h1>
-        <p>Programmes, actions et activités suivis par deux saisies indépendantes, l'avancement physique et le décaissement, corrélées en un indice d'efficience.</p>
+        <h1>Fixer des cibles.<br>Relier résultats et crédits.<br><span class="degrade">Décider sur des faits.</span></h1>
+        <p>Cadre de mesure des résultats des programmes et actions : indicateurs pondérés, cibles du PAP, suivi trimestriel de la réalisation et des décaissements en AE et CP.</p>
       </div>
       <ol class="etapes">
-        <li><span>01</span>Avancement physique pondéré (APP)</li>
-        <li><span>02</span>Taux de consommation budgétaire (TCB)</li>
-        <li><span>03</span>Indice d'efficience (IEB = APP / TCB)</li>
+        <li><span>01</span>Efficacité : atteinte des cibles (Teff)</li>
+        <li><span>02</span>Efficience : résultats rapportés aux crédits consommés</li>
+        <li><span>03</span>Cohérence : rythmes physique et financier</li>
       </ol>
     </section>
     <section class="droite">

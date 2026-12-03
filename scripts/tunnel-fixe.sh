@@ -71,7 +71,7 @@ cat <<FIN
 ============================================================
   GAR accessible en HTTPS, adresse fixe : $URL
 
-  Téléphone (GAR Terrain), une dernière fois : menu ⋮ › Changer d'organisation
+  Téléphone (GAR-APP), une dernière fois : menu ⋮ › Changer d'organisation
      Portail : $URL     Organisation : demo
   Ensuite l'adresse ne change plus : relancez simplement ./scripts/tunnel-fixe.sh
 

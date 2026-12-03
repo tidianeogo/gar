@@ -1,7 +1,7 @@
-# GAR Terrain · application mobile
+# GAR-APP · application mobile
 
 Saisie **hors ligne** des constats terrain (avancement physique), synchronisée avec l'API GAR au retour du réseau.
-Flutter 3.50 / Dart 3.14. Livré pour Android ; le code est prêt pour iOS (identifiant `sn.gar.terrain`,
+Flutter 3.50 / Dart 3.14. Livré pour Android ; le code est prêt pour iOS (identifiant `sn.gar.app`,
 permissions caméra et localisation, schéma de retour de connexion déjà déclarés dans `ios/Runner/Info.plist`).
 
 ## Ce que fait l'application
@@ -51,7 +51,7 @@ Les dépôts de photos exigent le stockage S3 (SeaweedFS ou MinIO) du socle.
 
 ## Changements côté serveur
 
-- `KeycloakAdminClient` : les realms des nouvelles organisations acceptent aussi le retour `sn.gar.terrain:/oauth2redirect`
+- `KeycloakAdminClient` : les realms des nouvelles organisations acceptent aussi le retour `sn.gar.app:/oauth2redirect`
   (les realms de démonstration acceptent déjà toute adresse). Pour une organisation créée avant ce changement, ajouter cette adresse
   aux « Valid redirect URIs » du client `gar-portail` dans la console Keycloak.
 - `docker-compose.yml` : variable `GAR_HOTE` (par défaut `localhost`) pour les adresses publiques.

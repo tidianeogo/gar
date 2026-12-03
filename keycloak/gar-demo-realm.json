@@ -41,7 +41,7 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": [
         "*",
-        "sn.gar.terrain:/oauth2redirect"
+        "sn.gar.app:/oauth2redirect"
       ],
       "webOrigins": [
         "*"

@@ -30,6 +30,7 @@ public final class ParametresParDefaut {
     public static final String SEUIL_EFFICACITE = "perf_seuil_efficacite";
     public static final String SEUIL_EFFICACITE_PARTIELLE = "perf_seuil_efficacite_partielle";
     public static final String SEUIL_EFFICIENCE = "perf_seuil_efficience";
+    public static final String PLAFOND_TEFF = "perf_plafond_teff";
     public static final String BASE_FINANCIERE = "perf_base_financiere";
     public static final String REFERENCE_TFIN = "perf_reference_tfin";
     public static final String COHERENCE_TOLERANCE = "perf_coherence_tolerance";
@@ -92,9 +93,14 @@ public final class ParametresParDefaut {
                 "Tfin = crédits consommés / crédits de référence × 100, en CP (décaissements, consommé selon « def_consomme ») ou en AE (engagements). Les deux taux restent affichés.",
                 "CHOIX", "\"CP\"", "CP,AE", false));
         add(new Definition(REFERENCE_TFIN, "Appréciation : dénominateur du taux d'exécution financière",
-                "PREVISION_PERIODE : crédits budgétisés pour la période (prévisionnel cumulé du trimestre, à défaut crédits ouverts au prorata), "
-                        + "comparables à la cible de la période utilisée pour Teff. CREDITS_OUVERTS : crédits ouverts de l'exercice.",
-                "CHOIX", "\"PREVISION_PERIODE\"", "PREVISION_PERIODE,CREDITS_OUVERTS", true));
+                "CREDITS_OUVERTS : crédits ouverts révisés de l'exercice (LFI ± LFR, virements, transferts, lus à la source), avancement cumulé par rapport à l'année. "
+                        + "PREVISION_PERIODE : crédits budgétisés pour la période (prévisionnel cumulé du trimestre, à défaut crédits ouverts au prorata), "
+                        + "si le suivi se fait sur des tranches mises à disposition par période.",
+                "CHOIX", "\"CREDITS_OUVERTS\"", "CREDITS_OUVERTS,PREVISION_PERIODE", false));
+        add(new Definition(PLAFOND_TEFF, "Appréciation : plafond de Teff pour l'agrégation (%)",
+                "Le Teff brut de chaque indicateur est affiché sans plafond ; pour le Teff de l'action, l'efficience et l'écart de cohérence, "
+                        + "chaque Teff est ramené entre 0 et ce plafond (100 % : un dépassement ne compense pas l'échec d'un autre indicateur ; 120 % toléré par certaines administrations).",
+                "NOMBRE", "100", null, false));
         add(new Definition(SEUIL_EFFICIENCE, "Appréciation : seuil de l'indice d'efficience",
                 "Indice d'efficience = Teff / Tfin. Au-dessus ou égal : résultat efficient (vert) ; en dessous : non efficient (rouge, budget consommé plus vite que les résultats).",
                 "NOMBRE", "1", null, false));

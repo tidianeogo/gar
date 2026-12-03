@@ -75,7 +75,7 @@ cat <<FIN
 ============================================================
   GAR accessible en HTTPS : $URL
 
-  Téléphone (GAR Terrain) : menu ⋮ › Changer d'organisation
+  Téléphone (GAR-APP) : menu ⋮ › Changer d'organisation
      Portail : $URL
      Organisation : demo     Compte : agent.physique / demo
   Portail web : $URL  (ou http://localhost:$PORT)

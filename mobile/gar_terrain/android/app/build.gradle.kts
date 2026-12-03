@@ -23,9 +23,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "sn.gar.terrain"
-        // Retour de la page de connexion Keycloak (flutter_appauth) : sn.gar.terrain:/oauth2redirect
-        manifestPlaceholders["appAuthRedirectScheme"] = "sn.gar.terrain"
+        applicationId = "sn.gar.app"
+        // Retour de la page de connexion Keycloak (flutter_appauth) : sn.gar.app:/oauth2redirect
+        manifestPlaceholders["appAuthRedirectScheme"] = "sn.gar.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

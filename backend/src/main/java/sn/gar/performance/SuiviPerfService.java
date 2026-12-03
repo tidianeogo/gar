@@ -194,10 +194,11 @@ public class SuiviPerfService {
                          ExecutionBudgetaire.Execution execution) {}
     public record Axe(String statut, String explication) {}
     /**
-     * Appréciation de l'action à la fin du trimestre (ratios UEMOA) : tauxEfficacite = Teff (%), tauxFinancier = Tfin (%) sur la
+     * Appréciation de l'action à la fin du trimestre (ratios UEMOA) : tauxEfficacite = Teff retenu (plafonné, %), tauxEfficaciteBrut
+     * = moyenne pondérée des Teff bruts (information), tauxFinancier = Tfin (%) sur la
      * base retenue (AE ou CP), indiceEfficience = Teff / Tfin, ecartCoherence = Δ = Teff − Tfin (points).
      */
-    public record Appreciation(int trimestre, Axe efficacite, Axe efficience, Axe coherence, BigDecimal tauxEfficacite,
+    public record Appreciation(int trimestre, Axe efficacite, Axe efficience, Axe coherence, BigDecimal tauxEfficacite, BigDecimal tauxEfficaciteBrut,
                                String baseFinanciere, BigDecimal tauxFinancier, BigDecimal tauxFinancierAe, BigDecimal tauxFinancierCp,
                                BigDecimal indiceEfficience, BigDecimal ecartCoherence) {}
     public record ActionSuivi(UUID id, String code, String libelle, List<IndicateurSuivi> indicateurs,
@@ -326,7 +327,8 @@ public class SuiviPerfService {
     /**
      * Taux d'efficacité Teff d'un indicateur (%) : réalisé cumulé / cible de la période (sens croissant), cible / réalisé
      * (sens décroissant), ou taux de progression (réalisé − V0) / (cible − V0) si la valeur de référence V0 est non nulle.
-     * Une date vaut 100 si l'échéance est tenue, 0 sinon. Un taux négatif (recul depuis V0) est ramené à 0.
+     * Une date vaut 100 si l'échéance est tenue, 0 sinon. Taux brut : ni plafond ni plancher (un recul depuis V0 est négatif) ;
+     * l'agrégation le ramène entre 0 et le plafond paramétré.
      */
     static BigDecimal tauxEfficacite(Indicateur i, BigDecimal v0, BigDecimal cible, BigDecimal realise) {
         if (cible == null || realise == null) return null;
@@ -342,28 +344,32 @@ public class SuiviPerfService {
             if (cible.signum() == 0) return realise.signum() >= 0 ? CENT : BigDecimal.ZERO;
             t = realise.divide(cible, MC);
         }
-        return t.multiply(CENT).max(BigDecimal.ZERO).setScale(1, RoundingMode.HALF_UP);
+        return t.multiply(CENT).setScale(1, RoundingMode.HALF_UP);
     }
 
     Appreciation apprecier(List<IndicateurSuivi> inds, int k, sn.gar.credits.Credits cr, Budget bk,
                            ExecutionBudgetaire.Execution ex) {
-        // 1. Efficacité : Teff de l'action = moyenne des Teff de ses indicateurs, pondérée par leur poids.
-        BigDecimal pTotal = BigDecimal.ZERO, sTeff = BigDecimal.ZERO;
+        // 1. Efficacité : Teff de l'action = moyenne pondérée des Teff retenus de ses indicateurs (brut ramené entre 0 et le plafond).
+        BigDecimal plafond = parametres.nombre(ParametresParDefaut.PLAFOND_TEFF);
+        BigDecimal pTotal = BigDecimal.ZERO, sTeff = BigDecimal.ZERO, sBrut = BigDecimal.ZERO;
         int n = 0;
         for (IndicateurSuivi i : inds) {
             Trimestre t = dernierMesure(i, k);
             if (t == null || t.tauxEfficacite() == null) continue;
             n++;
             pTotal = pTotal.add(i.poids());
-            sTeff = sTeff.add(i.poids().multiply(t.tauxEfficacite(), MC));
+            sBrut = sBrut.add(i.poids().multiply(t.tauxEfficacite(), MC));
+            sTeff = sTeff.add(i.poids().multiply(t.tauxEfficacite().max(BigDecimal.ZERO).min(plafond), MC));
         }
         BigDecimal teff = pTotal.signum() == 0 ? null : sTeff.divide(pTotal, MC).setScale(1, RoundingMode.HALF_UP);
+        BigDecimal teffBrut = pTotal.signum() == 0 ? null : sBrut.divide(pTotal, MC).setScale(1, RoundingMode.HALF_UP);
         BigDecimal seuil = parametres.nombre(ParametresParDefaut.SEUIL_EFFICACITE);
         BigDecimal partiel = parametres.nombre(ParametresParDefaut.SEUIL_EFFICACITE_PARTIELLE);
         Axe efficacite;
         if (teff == null) efficacite = new Axe(null, "Aucun indicateur mesuré avec une cible pour la période");
         else {
-            String detail = "Teff = " + pct(teff) + " (" + n + " indicateur(s) pondéré(s))";
+            String detail = "Teff = " + pct(teff) + " (" + n + " indicateur(s) pondéré(s), chacun plafonné à " + pct(plafond)
+                    + (teffBrut.compareTo(teff) != 0 ? " ; brut " + pct(teffBrut) : "") + ")";
             efficacite = teff.compareTo(seuil) >= 0 ? new Axe(VERT, "Résultat efficace : " + detail + " ≥ " + pct(seuil))
                     : teff.compareTo(partiel) >= 0 ? new Axe(ORANGE, "Résultat partiellement efficace, à surveiller : " + detail + " entre " + pct(partiel) + " et " + pct(seuil))
                     : new Axe(ROUGE, "Résultat non efficace : " + detail + " < " + pct(partiel));
@@ -376,7 +382,7 @@ public class SuiviPerfService {
         BigDecimal tfinCp = !disponible ? null : taux(ex.consomme(), reference(surPrevision, bk.prevuCp(), cr.cpOuverts(), k));
         String base = parametres.texte(ParametresParDefaut.BASE_FINANCIERE);
         BigDecimal tfin = "AE".equals(base) ? tfinAe : tfinCp;
-        String refLib = (surPrevision ? base + " budgétisés pour la période" : base + " ouverts");
+        String refLib = (surPrevision ? base + " budgétisés pour la période" : base + " ouverts révisés de l'exercice");
 
         // 3. Efficience : indice Teff / Tfin.
         BigDecimal seuilEff = parametres.nombre(ParametresParDefaut.SEUIL_EFFICIENCE);
@@ -413,7 +419,7 @@ public class SuiviPerfService {
                 coherence = new Axe(ORANGE, "Écart à surveiller : " + d + " (au-delà de la tolérance ±" + tol.toPlainString()
                         + ", en deçà du seuil d'alerte ±" + alerte.toPlainString() + ")");
         }
-        return new Appreciation(k, efficacite, efficience, coherence, teff, base + " · " + refLib, tfin, tfinAe, tfinCp, indice, delta);
+        return new Appreciation(k, efficacite, efficience, coherence, teff, teffBrut, base + " · " + refLib, tfin, tfinAe, tfinCp, indice, delta);
     }
 
     /** Crédits de référence de Tfin : budgétisés pour la période (prévisionnel cumulé, à défaut ouverts au prorata) ou ouverts. */

@@ -1,25 +1,32 @@
 /* =====================================================================
    GAR · système visuel
-   Inspiré de l'univers d'Inclusive IT (encre marine, accents cyan → violet,
-   titres géométriques légers, texte très lisible, angles droits, filets fins),
-   sans reprendre sa marque.
+   Famille visuelle du SIGIF : gris anthracite, accents orange, vert et jaune
+   (trois arcs de la marque), titres géométriques, texte très lisible,
+   angles droits, filets fins.
    ===================================================================== */
 
 :root {
-  --encre: #0e0e47;
-  --encre-2: #3e4a5e;
-  --encre-3: #5a6478;
-  --encre-4: #8a96a8;
-  --filet: rgba(14, 14, 71, 0.12);
-  --filet-fort: rgba(14, 14, 71, 0.22);
+  /* Couleurs de la marque (logo SIGIF) : décoratives, jamais seules pour du texte sur blanc. */
+  --orange-marque: #ff6011;
+  --vert-marque: #5de30f;
+  --jaune-marque: #f1cf11;
+  --gris-marque: #5d5f62;
+
+  --encre: #2e3033;
+  --encre-2: #45484c;
+  --encre-3: #5d5f62;
+  --encre-4: #8c8f93;
+  --filet: rgba(46, 48, 51, 0.12);
+  --filet-fort: rgba(46, 48, 51, 0.24);
   --fond: #ffffff;
-  --surface: #f5f7fb;
-  --surface-2: #e9eef5;
-  --bleu: #1565d8;
-  --bleu-vif: #1886ff;
-  --cyan: #00d7fc;
-  --violet: #9175fd;
-  --degrade: linear-gradient(90deg, var(--cyan), var(--violet));
+  --surface: #f6f6f4;
+  --surface-2: #ececea;
+  /* Action principale : orange assombri pour garder un contraste AA avec le blanc. */
+  --bleu: #c2410c;
+  --bleu-vif: #ff6011;
+  --cyan: #f1cf11;
+  --violet: #5de30f;
+  --degrade: linear-gradient(90deg, var(--orange-marque), var(--jaune-marque), var(--vert-marque));
 
   --ok: #13865a;
   --ok-fond: #e3f4ec;
@@ -174,7 +181,7 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 .vide { padding: 32px; text-align: center; color: var(--encre-3); border: 1px dashed var(--filet-fort); }
 
 /* ---------------------------------------------------------------- fenêtre modale */
-.voile { position: fixed; inset: 0; background: rgba(14, 14, 71, .45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 50; overflow-y: auto; }
+.voile { position: fixed; inset: 0; background: rgba(46, 48, 51, .45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 50; overflow-y: auto; }
 .modale { background: #fff; width: 100%; max-width: 640px; padding: 28px; position: relative; }
 .modale.large { max-width: 920px; }
 .modale h2 { margin-bottom: 18px; }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Autorise le retour de connexion de l'application mobile GAR Terrain
-# (sn.gar.terrain:/oauth2redirect) sur le client gar-portail d'un realm Keycloak déjà créé.
+# Autorise le retour de connexion de l'application mobile GAR-APP
+# (sn.gar.app:/oauth2redirect) sur le client gar-portail d'un realm Keycloak déjà créé.
 # Usage, depuis le dossier gar, socle démarré :  ./scripts/autoriser-mobile.sh [realm]   (défaut : gar-demo)
 # Le conteneur Keycloak n'a ni awk ni sed : uniquement du bash.
 set -euo pipefail
@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 docker compose exec -T -e REALM="$REALM" keycloak bash -c '
 set -e
 KC=/opt/keycloak/bin/kcadm.sh
-CIBLE="sn.gar.terrain:/oauth2redirect"
+CIBLE="sn.gar.app:/oauth2redirect"
 $KC config credentials --server http://localhost:8080 --realm master --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD" >/dev/null
 ID=$($KC get clients -r "$REALM" -q clientId=gar-portail --fields id --format csv --noquotes)
 [ -n "$ID" ] || { echo "Client gar-portail introuvable dans le realm $REALM"; exit 1; }

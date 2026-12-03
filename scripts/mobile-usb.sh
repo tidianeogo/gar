@@ -11,5 +11,5 @@ adb get-state >/dev/null 2>&1 || { echo "Aucun téléphone détecté : branchez-
 for p in "${GAR_PORT_PORTAIL:-18081}" "${GAR_PORT_API:-18080}" "${GAR_PORT_KEYCLOAK:-18180}" "${GAR_PORT_S3:-18333}"; do
   adb reverse tcp:$p tcp:$p
 done
-echo "Téléphone relié. Dans GAR Terrain : portail http://localhost:${GAR_PORT_PORTAIL:-18081}, organisation demo."
+echo "Téléphone relié. Dans GAR-APP : portail http://localhost:${GAR_PORT_PORTAIL:-18081}, organisation demo."
 adb reverse --list

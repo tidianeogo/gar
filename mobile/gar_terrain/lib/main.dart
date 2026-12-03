@@ -34,7 +34,7 @@ class GarTerrain extends StatelessWidget {
   Widget build(BuildContext context) => Services(
         etat: etat,
         child: MaterialApp(
-          title: 'GAR Terrain',
+          title: 'GAR-APP',
           debugShowCheckedModeBanner: false,
           theme: Gar.theme(),
           locale: const Locale('fr', 'FR'),

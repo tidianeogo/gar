@@ -56,7 +56,7 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
               <div><div class="axe">Efficience</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.efficience }"></ng-container></div>
               <div><div class="axe">Cohérence</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.coherence }"></ng-container></div>
             </div>
-            <p class="petit discret" style="margin-top:6px">Teff {{ ap.tauxEfficacite | pct }} · Tfin {{ ap.tauxFinancier | pct }} ({{ ap.baseFinanciere }} ;
+            <p class="petit discret" style="margin-top:6px">Teff retenu {{ ap.tauxEfficacite | pct }} (brut {{ ap.tauxEfficaciteBrut | pct }}, chaque indicateur plafonné à 100 %) · Tfin {{ ap.tauxFinancier | pct }} ({{ ap.baseFinanciere }} ;
               AE {{ ap.tauxFinancierAe | pct }}, CP {{ ap.tauxFinancierCp | pct }}) · indice d'efficience {{ ap.indiceEfficience ?? '–' }}
               · écart de cohérence Δ {{ ap.ecartCoherence ?? '–' }} points</p>
           </div>

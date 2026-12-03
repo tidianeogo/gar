@@ -50,7 +50,7 @@ const ONGLETS: Onglet[] = ['synthese', 'planification', 'gouvernance', 'livrable
     .nav-arbre > button:disabled { opacity: .35; cursor: default; }
     .nav-arbre > button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
     .menu-enfants { position: absolute; right: 0; top: 100%; z-index: 30; min-width: 280px; max-width: 420px; max-height: 360px; overflow-y: auto;
-      background: var(--fond, #fff); border: 1px solid var(--filet-fort); box-shadow: 0 8px 24px rgba(14,14,71,.14); padding: 6px 0; }
+      background: var(--fond, #fff); border: 1px solid var(--filet-fort); box-shadow: 0 8px 24px rgba(46,48,51,.14); padding: 6px 0; }
     .menu-enfants .tete { padding: 6px 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--encre-3); }
     .menu-enfants button { display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: none; padding: 8px 14px; font: inherit; font-size: 14px; color: var(--encre); cursor: pointer; }
     .menu-enfants button:hover, .menu-enfants button:focus-visible { background: var(--surface); outline: none; }

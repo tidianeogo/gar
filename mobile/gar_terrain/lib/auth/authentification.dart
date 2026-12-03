@@ -19,7 +19,7 @@ class Authentification extends ChangeNotifier {
       : _appAuth = appAuth ?? const FlutterAppAuth(),
         _stockage = stockage ?? const FlutterSecureStorage();
 
-  static const redirection = 'sn.gar.terrain:/oauth2redirect';
+  static const redirection = 'sn.gar.app:/oauth2redirect';
   static const _cleConfig = 'gar.config';
   static const _cleJetons = 'gar.jetons';
 

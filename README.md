@@ -133,8 +133,8 @@ Paramétrable dans **Paramétrage › Règles de calcul** :
 
 | Axe | Formule | Appréciation |
 |---|---|---|
-| Efficacité | Teff d'un indicateur = réalisé cumulé / cible de la période × 100 (croissant), cible / réalisé × 100 (décroissant), (réalisé − V0) / (cible − V0) × 100 si V0 non nulle ; Teff de l'action = moyenne pondérée par le poids des indicateurs | ≥ 100 % efficace · 80 à 100 % partiellement efficace · < 80 % non efficace |
-| Taux financier | Tfin = crédits consommés / crédits de référence × 100, en CP (base par défaut) et en AE | — |
+| Efficacité | Teff d'un indicateur = réalisé cumulé / cible de la période × 100 (croissant), cible / réalisé × 100 (décroissant), (réalisé − V0) / (cible − V0) × 100 si V0 non nulle ; affiché brut sur l'indicateur ; Teff de l'action = moyenne pondérée des Teff ramenés entre 0 et 100 % (plafond paramétrable) | ≥ 100 % efficace · 80 à 100 % partiellement efficace · < 80 % non efficace |
+| Taux financier | Tfin = crédits consommés / crédits ouverts révisés de l'exercice × 100, en CP (ordonnancements / paiements, base par défaut) et en AE (engagements) | — |
 | Efficience | Indice = Teff / Tfin | ≥ 1 efficient · < 1 non efficient |
 | Cohérence | Δ = Teff − Tfin (points) | \|Δ\| ≤ 10 cohérent · Δ < −15 sur-consommation sans résultat (alerte critique) · Δ > +15 sous-consommation avec bon résultat (alerte de sincérité / trésorerie) · entre 10 et 15 à surveiller |
 
@@ -154,7 +154,6 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 | Saisie mobile hors ligne | prévue, pas encore livrée dans le socle |
 | Isolement des organisations | mutualisé (base dédiée et instance dédiée enregistrées, pas encore servies) |
 | Realms Keycloak | un realm par organisation |
-| Dénominateur du taux d'exécution financière Tfin | crédits budgétisés pour la période (prévisionnel cumulé du trimestre) ; option : crédits ouverts de l'exercice |
 
 ## Prochaines étapes proposées
 

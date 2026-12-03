@@ -221,7 +221,7 @@ $C exec keycloak /opt/keycloak/bin/kcadm.sh set-password -r gar-plateforme --use
 
 Les comptes des organisations se gèrent depuis GAR (module Accès), pas dans Keycloak.
 
-## 10. Application mobile GAR Terrain
+## 10. Application mobile GAR-APP
 
 L'adresse proposée par défaut est désormais `https://gar.inclusiveit.sn` (modifiable sur l'écran de connexion).
 Pour une version de recette :

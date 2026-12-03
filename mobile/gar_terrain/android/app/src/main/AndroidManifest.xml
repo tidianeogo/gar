@@ -6,7 +6,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <application
-        android:label="GAR Terrain"
+        android:label="GAR-APP"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
         android:name="${applicationName}"

@@ -57,10 +57,10 @@ public class KeycloakAdminClient {
         client.put("publicClient", true);
         client.put("standardFlowEnabled", true);
         client.put("directAccessGrantsEnabled", false);
-        // + retour de connexion de l'application mobile GAR Terrain (flutter_appauth)
-        client.put("redirectUris", List.of(front + "/*", "sn.gar.terrain:/oauth2redirect"));
+        // + retour de connexion de l'application mobile GAR-APP (flutter_appauth)
+        client.put("redirectUris", List.of(front + "/*", "sn.gar.app:/oauth2redirect"));
         client.put("webOrigins", List.of(front));
-        client.put("attributes", Map.of("pkce.code.challenge.method", "S256", "post.logout.redirect.uris", front + "/*##sn.gar.terrain:/oauth2redirect"));
+        client.put("attributes", Map.of("pkce.code.challenge.method", "S256", "post.logout.redirect.uris", front + "/*##sn.gar.app:/oauth2redirect"));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("realm", realm);
         body.put("displayName", nomAffiche);
