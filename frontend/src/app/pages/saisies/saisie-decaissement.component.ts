@@ -13,7 +13,7 @@ interface Brouillon { id: string | null; ligneBudgetId: string; montantEngage: n
 
 /** Saisie des décaissements de la période par l'agent financier, ligne budgétaire par ligne budgétaire. */
 @Component({
-  selector: 'seap-saisie-decaissement',
+  selector: 'gar-saisie-decaissement',
   standalone: true,
   imports: [FormsModule, RouterLink, MontantPipe, LibellePipe, PiecesComponent, ValidationsHistoComponent, DeblocageComponent],
   template: `
@@ -30,7 +30,7 @@ interface Brouillon { id: string | null; ligneBudgetId: string; montantEngage: n
           <div class="sous-titre">Montants de la période en {{ d.devise }}. Le consommé retenu pour le TCB est le montant payé (paramétrable).</div>
         </div>
       </div>
-      <seap-deblocage [d]="d.deblocage" />
+      <gar-deblocage [d]="d.deblocage" />
       @if (!d.lignes.length) { <div class="message attention">Aucune ligne budgétaire n'est définie pour cet élément : demandez au responsable de la planifier.</div> }
 
       @for (l of d.lignes; track l.id) {
@@ -46,8 +46,8 @@ interface Brouillon { id: string | null; ligneBudgetId: string; montantEngage: n
             <div class="decl">
               <div class="petit"><span class="pastille" [class]="dec.statut">{{ dec.statut | libelle }}</span> engagé {{ dec.montantEngage | montant:true }} · liquidé {{ dec.montantLiquide | montant:true }} · payé <strong>{{ dec.montantPaye | montant:true }}</strong>
                 @if (dec.referenceComptable) { · réf. {{ dec.referenceComptable }} } · {{ dec.agent }}</div>
-              <seap-pieces [pieces]="dec.pieces" objetType="DECAISSEMENT" [objetId]="dec.id" [modifiable]="dec.modifiable" (change)="charger()" />
-              <seap-validations-histo [validations]="dec.validations" />
+              <gar-pieces [pieces]="dec.pieces" objetType="DECAISSEMENT" [objetId]="dec.id" [modifiable]="dec.modifiable" (change)="charger()" />
+              <gar-validations-histo [validations]="dec.validations" />
               @if (dec.modifiable) {
                 <div class="actions">
                   <button class="btn petit secondaire" (click)="editer(dec)">Modifier</button>

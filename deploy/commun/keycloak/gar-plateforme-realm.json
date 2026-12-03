@@ -1,0 +1,40 @@
+{
+  "realm": "gar-plateforme",
+  "displayName": "GAR · Plateforme",
+  "enabled": true,
+  "sslRequired": "external",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 900,
+  "roles": { "realm": [ { "name": "SUPER_ADMIN" } ] },
+  "clients": [
+    {
+      "clientId": "gar-portail",
+      "name": "Portail GAR",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["${GAR_URL}/*"],
+      "webOrigins": ["${GAR_URL}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${GAR_URL}/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "superadmin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Super",
+      "lastName": "Admin",
+      "email": "${GAR_SUPERADMIN_EMAIL}",
+      "credentials": [ { "type": "password", "value": "${GAR_SUPERADMIN_PASSWORD}", "temporary": false } ],
+      "realmRoles": ["SUPER_ADMIN"]
+    }
+  ]
+}

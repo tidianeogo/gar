@@ -4,7 +4,7 @@ import { from, switchMap } from 'rxjs';
 import { AuthService } from './auth.service';
 import { ConfigService } from './config.service';
 
-/** Ajoute le jeton Keycloak (rafraîchi au besoin) aux appels de l'API SEAP. */
+/** Ajoute le jeton Keycloak (rafraîchi au besoin) aux appels de l'API GAR. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const cfg = inject(ConfigService);
   const auth = inject(AuthService);

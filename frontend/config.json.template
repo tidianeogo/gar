@@ -1,7 +1,7 @@
 {
-  "apiUrl": "${SEAP_API_URL}",
-  "keycloakUrl": "${SEAP_KEYCLOAK_URL}",
-  "platformRealm": "${SEAP_PLATFORM_REALM}",
-  "clientId": "${SEAP_CLIENT_ID}",
-  "organisationParDefaut": "${SEAP_ORGANISATION_DEFAUT}"
+  "apiUrl": "${GAR_API_URL}",
+  "keycloakUrl": "${GAR_KEYCLOAK_URL}",
+  "platformRealm": "${GAR_PLATFORM_REALM}",
+  "clientId": "${GAR_CLIENT_ID}",
+  "organisationParDefaut": "${GAR_ORGANISATION_DEFAUT}"
 }

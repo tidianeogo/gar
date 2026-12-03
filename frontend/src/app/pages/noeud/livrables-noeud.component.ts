@@ -16,14 +16,14 @@ interface LivrableEdit {
 
 /** Onglet « Livrables » d'un nœud : définition pondérée, soumission avec preuve, validation, déblocage des paiements. */
 @Component({
-  selector: 'seap-livrables-noeud',
+  selector: 'gar-livrables-noeud',
   standalone: true,
   imports: [FormsModule, DatePipe, PctPipe, LibellePipe, PiecesComponent, ValidationsHistoComponent, DeblocageComponent],
   template: `
   @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
   @if (info()) { <div class="message succes">{{ info() }}</div> }
   @if (l(); as l) {
-    <seap-deblocage [d]="l.deblocage" />
+    <gar-deblocage [d]="l.deblocage" />
     <div class="petit discret" style="margin-bottom:8px">Somme des poids : <strong [class.alerte]="l.sommePoids > 100">{{ l.sommePoids | pct:1 }}</strong> sur 100 %.
       Les livrables conditionnant les paiements débloquent le budget au prorata de leur poids une fois validés.</div>
     <table class="tableau">
@@ -45,7 +45,7 @@ interface LivrableEdit {
               @if (v.soumisLe) { <div class="petit discret">Soumis par {{ v.soumisPar }} le {{ v.soumisLe | date:'d MMM y HH:mm' }}</div> }
               @if (v.valideLe) { <div class="petit discret">{{ v.statut === 'VALIDE' ? 'Validé' : 'Décidé' }} par {{ v.validePar }} le {{ v.valideLe | date:'d MMM y HH:mm' }}</div> }
               <h4 style="margin-top:10px">Preuves @if (v.preuveRequise) { <small class="discret">(obligatoire pour soumettre)</small> }</h4>
-              <seap-pieces [pieces]="v.pieces" objetType="LIVRABLE" [objetId]="v.id" [modifiable]="v.modifiable && (v.peutSoumettre || l.peutDefinir)"
+              <gar-pieces [pieces]="v.pieces" objetType="LIVRABLE" [objetId]="v.id" [modifiable]="v.modifiable && (v.peutSoumettre || l.peutDefinir)"
                            categorieFixe="LIVRABLE" (change)="charger()" />
               <div class="actions" style="margin-top:10px">
                 @if (v.peutSoumettre) { <button class="btn petit" (click)="soumettre(v)">Soumettre pour validation</button> }
@@ -59,7 +59,7 @@ interface LivrableEdit {
                   @if (v.statut === 'PREVU' && !v.pieces.length) { <button class="btn lien petit" (click)="supprimer(v)">Supprimer</button> }
                 }
               </div>
-              @if (v.validations.length) { <seap-validations-histo [validations]="v.validations" /> }
+              @if (v.validations.length) { <gar-validations-histo [validations]="v.validations" /> }
             </td></tr>
           }
         }

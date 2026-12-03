@@ -18,7 +18,7 @@ type Onglet = 'synthese' | 'planification' | 'gouvernance' | 'livrables' | 'sais
 const ONGLETS: Onglet[] = ['synthese', 'planification', 'gouvernance', 'livrables', 'saisies', 'acteurs', 'historique'];
 
 @Component({
-  selector: 'seap-noeud',
+  selector: 'gar-noeud',
   standalone: true,
   imports: [RouterLink, FormsModule, DatePipe, KpisComponent, CourbeSComponent, TableNoeudsComponent, NouveauNoeudComponent, GouvernanceNoeudComponent, LivrablesNoeudComponent, DeblocageComponent,
     PctPipe, IebPipe, MontantPipe, LibellePipe],
@@ -50,7 +50,7 @@ const ONGLETS: Onglet[] = ['synthese', 'planification', 'gouvernance', 'livrable
     .nav-arbre > button:disabled { opacity: .35; cursor: default; }
     .nav-arbre > button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
     .menu-enfants { position: absolute; right: 0; top: 100%; z-index: 30; min-width: 280px; max-width: 420px; max-height: 360px; overflow-y: auto;
-      background: var(--fond, #fff); border: 1px solid var(--filet-fort); box-shadow: 0 8px 24px rgba(14,14,71,.14); padding: 6px 0; }
+      background: var(--fond, #fff); border: 1px solid var(--filet-fort); box-shadow: 0 8px 24px rgba(46,48,51,.14); padding: 6px 0; }
     .menu-enfants .tete { padding: 6px 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--encre-3); }
     .menu-enfants button { display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: none; padding: 8px 14px; font: inherit; font-size: 14px; color: var(--encre); cursor: pointer; }
     .menu-enfants button:hover, .menu-enfants button:focus-visible { background: var(--surface); outline: none; }
@@ -81,7 +81,7 @@ export class NoeudComponent {
   phasesEdit: { id: string; code: string; libelle: string; poids: number; debutPrevu: string | null; finPrevue: string | null }[] = [];
   motif = '';
   nouveauJalon: Record<string, { libelle: string; poidsDansPhase: number | null; datePrevue: string | null }> = {};
-  nouveauBudget = { libelle: '', sourceFinancement: '', montantInitial: null as number | null, exercice: new Date().getFullYear() };
+  nouveauBudget = { libelle: '', sourceFinancement: '', aeInitial: null as number | null, montantInitial: null as number | null, exercice: new Date().getFullYear() };
   poidsEnfants: Record<string, number> = {};
   partPoids(id: string): number {
     const total = Object.values(this.poidsEnfants).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -165,13 +165,13 @@ export class NoeudComponent {
 
   ajouterBudget() {
     this.api.ajouterBudget(this.idCourant(), this.nouveauBudget).subscribe({
-      next: () => { this.nouveauBudget = { libelle: '', sourceFinancement: '', montantInitial: null, exercice: new Date().getFullYear() }; this.ok('Ligne budgétaire ajoutée.'); },
+      next: () => { this.nouveauBudget = { libelle: '', sourceFinancement: '', aeInitial: null, montantInitial: null, exercice: new Date().getFullYear() }; this.ok('Ligne budgétaire ajoutée.'); },
       error: e => this.ko(e)
     });
   }
-  reviserBudget(id: string, montant: string) {
+  reviserBudget(id: string, ae: string, cp: string) {
     const motif = this.d()?.noeud.statut === 'BROUILLON' ? undefined : prompt('Motif de la révision budgétaire') ?? undefined;
-    this.api.modifierBudget(id, { montantRevise: Number(montant), motif }).subscribe({ next: () => this.ok('Budget révisé.'), error: e => this.ko(e) });
+    this.api.modifierBudget(id, { aeRevise: Number(ae), montantRevise: Number(cp), motif }).subscribe({ next: () => this.ok('Budget révisé.'), error: e => this.ko(e) });
   }
   supprimerBudget(id: string) { this.api.supprimerBudget(id).subscribe({ next: () => this.ok('Ligne supprimée.'), error: e => this.ko(e) }); }
 

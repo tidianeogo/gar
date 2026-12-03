@@ -5,7 +5,7 @@ import { IebPipe, LibellePipe, MontantPipe, PctPipe } from './format.pipes';
 
 /** Indicateurs d'un nœud : APP, TCB, IEB, complétude, régularité des comités, livrables validés. */
 @Component({
-  selector: 'seap-kpis',
+  selector: 'gar-kpis',
   standalone: true,
   imports: [PctPipe, IebPipe, MontantPipe, LibellePipe],
   template: `

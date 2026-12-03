@@ -12,7 +12,7 @@ interface Decision { objetType: string; objetId: string; titre: string; decision
 
 /** Validation : les deux saisies indépendantes côte à côte, avec l'IEB provisoire qui en résulte. */
 @Component({
-  selector: 'seap-validations',
+  selector: 'gar-validations',
   standalone: true,
   imports: [FormsModule, RouterLink, PctPipe, IebPipe, MontantPipe, LibellePipe, PiecesComponent, ValidationsHistoComponent],
   template: `
@@ -50,8 +50,8 @@ interface Decision { objetType: string; objetId: string; titre: string; decision
                 }
               </table>
               @if (a.commentaire) { <p class="petit">« {{ a.commentaire }} »</p> }
-              <seap-pieces [pieces]="a.pieces" />
-              <seap-validations-histo [validations]="a.validations" />
+              <gar-pieces [pieces]="a.pieces" />
+              <gar-validations-histo [validations]="a.validations" />
               @if (x.peutValiderAvancement && a.id) { <div class="actions">
                 <button class="btn ok petit" (click)="ouvrir('AVANCEMENT', a.id, x.code + ' · avancement', 'VALIDE')">Valider</button>
                 <button class="btn petit secondaire" (click)="ouvrir('AVANCEMENT', a.id, x.code + ' · avancement', 'A_COMPLETER')">À compléter</button>
@@ -65,8 +65,8 @@ interface Decision { objetType: string; objetId: string; titre: string; decision
               <div class="dec">
                 <div class="petit"><span class="pastille" [class]="dec.statut">{{ dec.statut | libelle }}</span> {{ dec.ligneBudget }} · {{ dec.agent }}</div>
                 <div class="petit">engagé {{ dec.montantEngage | montant:true }} · liquidé {{ dec.montantLiquide | montant:true }} · payé <strong>{{ dec.montantPaye | montant:true }}</strong>@if (dec.referenceComptable) { · réf. {{ dec.referenceComptable }} }</div>
-                <seap-pieces [pieces]="dec.pieces" />
-                <seap-validations-histo [validations]="dec.validations" />
+                <gar-pieces [pieces]="dec.pieces" />
+                <gar-validations-histo [validations]="dec.validations" />
                 @if (x.peutValiderDecaissement && ['SOUMISE', 'VALIDEE_N1'].includes(dec.statut)) { <div class="actions">
                   <button class="btn ok petit" (click)="ouvrir('DECAISSEMENT', dec.id, x.code + ' · ' + dec.ligneBudget, 'VALIDE')">Valider</button>
                   <button class="btn petit secondaire" (click)="ouvrir('DECAISSEMENT', dec.id, x.code + ' · ' + dec.ligneBudget, 'A_COMPLETER')">À compléter</button>

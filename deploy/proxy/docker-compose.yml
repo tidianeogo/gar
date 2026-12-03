@@ -1,12 +1,12 @@
-# Reverse proxy HTTPS partagé par les environnements SEAP d'un même serveur (recette et/ou prod).
+# Reverse proxy HTTPS partagé par les environnements GAR d'un même serveur (recette et/ou prod).
 # Caddy obtient et renouvelle seul les certificats Let's Encrypt.
-# Chaque environnement dépose son site dans /opt/seap/proxy/sites/<env>.caddy (fait par deployer.sh).
-name: seap-proxy
+# Chaque environnement dépose son site dans /opt/gar/proxy/sites/<env>.caddy (fait par deployer.sh).
+name: gar-proxy
 
 services:
   caddy:
     image: caddy:2.8.4-alpine
-    container_name: seap-proxy
+    container_name: gar-proxy
     restart: unless-stopped
     ports:
       - "80:80"
@@ -28,5 +28,5 @@ volumes:
 
 networks:
   proxy:
-    name: seap-proxy
+    name: gar-proxy
     external: true

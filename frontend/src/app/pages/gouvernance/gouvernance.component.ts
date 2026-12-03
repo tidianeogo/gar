@@ -8,7 +8,7 @@ import { LibellePipe, PctPipe, frequence } from '../../shared/format.pipes';
 
 /** Vue transversale : régularité des comités et livrables à valider ou en retard, sur le périmètre de l'utilisateur. */
 @Component({
-  selector: 'seap-gouvernance',
+  selector: 'gar-gouvernance',
   standalone: true,
   imports: [RouterLink, DatePipe, PctPipe, LibellePipe],
   template: `

@@ -6,7 +6,7 @@ import { LibellePipe } from './format.pipes';
 
 /** Pièces justificatives d'une déclaration : liste, téléchargement, dépôt (avec position GPS si disponible). */
 @Component({
-  selector: 'seap-pieces',
+  selector: 'gar-pieces',
   standalone: true,
   imports: [DatePipe, LibellePipe],
   template: `

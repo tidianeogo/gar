@@ -1,8 +1,8 @@
 {
   "identities": [
     {
-      "name": "seap",
-      "credentials": [{ "accessKey": "seap", "secretKey": "seap-minio-secret" }],
+      "name": "gar",
+      "credentials": [{ "accessKey": "gar", "secretKey": "gar-minio-secret" }],
       "actions": ["Admin", "Read", "Write", "List", "Tagging"]
     }
   ]

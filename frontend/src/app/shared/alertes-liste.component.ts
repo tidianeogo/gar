@@ -4,7 +4,7 @@ import { AlerteVue } from '../core/modeles';
 import { LibellePipe } from './format.pipes';
 
 @Component({
-  selector: 'seap-alertes-liste',
+  selector: 'gar-alertes-liste',
   standalone: true,
   imports: [RouterLink, LibellePipe],
   template: `

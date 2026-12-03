@@ -11,10 +11,10 @@
     <relativePath/>
   </parent>
 
-  <groupId>sn.seap</groupId>
-  <artifactId>seap-backend</artifactId>
+  <groupId>sn.gar</groupId>
+  <artifactId>gar-backend</artifactId>
   <version>0.1.0-SNAPSHOT</version>
-  <name>SEAP - Suivi-évaluation axé sur les résultats</name>
+  <name>GAR - Gestion axée sur les résultats</name>
 
   <properties>
     <java.version>21</java.version>
@@ -86,7 +86,7 @@
   </dependencies>
 
   <build>
-    <finalName>seap-backend</finalName>
+    <finalName>gar-backend</finalName>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

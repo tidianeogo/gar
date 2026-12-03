@@ -19,7 +19,7 @@ interface Edition { p: ParametreVue; valeur: any; }
 
 /** Module d'administration fonctionnelle : règles de calcul, niveaux de l'arbre, modèles de phasage, périodes, incompatibilités. */
 @Component({
-  selector: 'seap-admin-parametrage',
+  selector: 'gar-admin-parametrage',
   standalone: true,
   imports: [FormsModule, LibellePipe, DatePipe],
   template: `

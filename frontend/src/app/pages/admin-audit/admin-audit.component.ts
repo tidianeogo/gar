@@ -6,7 +6,7 @@ import { JournalAudit } from '../../core/modeles';
 
 /** Journal d'audit chaîné (chaque entrée scelle la précédente) et contrôle d'intégrité. */
 @Component({
-  selector: 'seap-admin-audit',
+  selector: 'gar-admin-audit',
   standalone: true,
   imports: [DatePipe, FormsModule],
   template: `

@@ -1,5 +1,5 @@
 -- =====================================================================
--- SEAP v0.2 : gouvernance (comités, réunions, régularité) et livrables
+-- GAR v0.2 : gouvernance (comités, réunions, régularité) et livrables
 -- (pondérés, conditionnant le déblocage des paiements).
 -- V1 n'est pas modifiée.
 -- =====================================================================
