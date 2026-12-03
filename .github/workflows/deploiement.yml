@@ -3,6 +3,8 @@
 #   branche main    -> https://gar.inclusiveit.sn         (environnement GitHub « production »)
 # Secrets à créer dans chaque environnement GitHub (Settings > Environments) :
 #   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, et facultativement DEPLOY_PORT, DEPLOY_KNOWN_HOSTS.
+# Tant que les serveurs de recette et de production ne sont pas installés, le déploiement est désactivé :
+# créer la variable de dépôt DEPLOIEMENT_ACTIF=true (Settings > Secrets and variables > Actions > Variables) pour l'activer.
 name: Déploiement
 
 on:
@@ -96,6 +98,7 @@ jobs:
   deploiement:
     name: Déploiement
     needs: images
+    if: vars.DEPLOIEMENT_ACTIF == 'true'
     runs-on: ubuntu-latest
     environment:
       name: ${{ github.ref_name == 'main' && 'production' || 'recette' }}

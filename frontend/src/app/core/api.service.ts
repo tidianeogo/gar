@@ -42,6 +42,26 @@ export class ApiService {
   modifierBudget(id: string, f: object) { return this.http.patch<void>(this.u(`/api/budget/${id}`), f); }
   supprimerBudget(id: string) { return this.http.delete<void>(this.u(`/api/budget/${id}`)); }
 
+  // ---- cadre de performance
+  perfTableauDeBord() { return this.http.get<M.TableauBordPerf>(this.u('/api/performance/tableau-de-bord')); }
+  perfReferentiel() { return this.http.get<M.ReferentielPerf>(this.u('/api/performance/referentiel')); }
+  perfCreer(type: 'objectifs' | 'resultats' | 'indicateurs', f: object) { return this.http.post<{ id: string; code: string }>(this.u(`/api/performance/${type}`), f); }
+  perfModifier(type: 'objectifs' | 'resultats' | 'indicateurs', id: string, f: object) { return this.http.patch<void>(this.u(`/api/performance/${type}/${id}`), f); }
+  perfTransition(type: string, id: string, action: string, f: object = {}) { return this.http.post<void>(this.u(`/api/performance/${type}/${id}/${action}`), f); }
+  perfCampagnes() { return this.http.get<M.CampagneVue[]>(this.u('/api/performance/campagnes')); }
+  perfChangerPhase(exercice: number, phase: string) { return this.http.put<M.CampagneVue>(this.u(`/api/performance/campagnes/${exercice}/phase`), { phase }); }
+  perfCmr(campagne?: number | null) { return this.http.get<M.SyntheseCmr>(this.u('/api/performance/cmr'), { params: this.p({ campagne: campagne?.toString() }) }); }
+  perfCmrProgramme(id: string, campagne?: number | null) { return this.http.get<M.ProgrammeCmr>(this.u(`/api/performance/cmr/programmes/${id}`), { params: this.p({ campagne: campagne?.toString() }) }); }
+  perfCibles(actionId: string, campagne: number, lignes: object[]) { return this.http.put<void>(this.u(`/api/performance/cmr/actions/${actionId}/cibles`), lignes, { params: this.p({ campagne: String(campagne) }) }); }
+  perfComplements(actionId: string, campagne: number, lignes: object[]) { return this.http.put<void>(this.u(`/api/performance/cmr/actions/${actionId}/complements`), lignes, { params: this.p({ campagne: String(campagne) }) }); }
+  perfTransitionCmr(actionId: string, objet: string, quoi: string, campagne: number, motif?: string) { return this.http.post<M.EtatVue>(this.u(`/api/performance/cmr/actions/${actionId}/${objet}/${quoi}`), { motif }, { params: this.p({ campagne: String(campagne) }) }); }
+  perfVersions(exercice?: number | null) { return this.http.get<M.Versions>(this.u('/api/performance/suivi/versions'), { params: this.p({ exercice: exercice?.toString() }) }); }
+  perfOuvrirVersion(exercice: number) { return this.http.post<{ version: M.VersionVue; avertissements: string[] }>(this.u('/api/performance/suivi/versions'), {}, { params: this.p({ exercice: String(exercice) }) }); }
+  perfSuivi(programmeId: string, exercice?: number | null, version?: number | null) { return this.http.get<M.SuiviProgramme>(this.u(`/api/performance/suivi/programmes/${programmeId}`), { params: this.p({ exercice: exercice?.toString(), version: version?.toString() }) }); }
+  perfSaisirSuivi(actionId: string, exercice: number, f: object) { return this.http.put<M.ActionSuivi>(this.u(`/api/performance/suivi/actions/${actionId}`), f, { params: this.p({ exercice: String(exercice) }) }); }
+  perfTransitionSuivi(actionId: string, quoi: string, exercice: number, motif?: string) { return this.http.post<M.ActionSuivi>(this.u(`/api/performance/suivi/actions/${actionId}/${quoi}`), { motif }, { params: this.p({ exercice: String(exercice) }) }); }
+  perfSyntheseIndicateurs(programmeId: string, exercice?: number | null) { return this.http.get<M.SyntheseIndicateurs>(this.u(`/api/performance/synthese-indicateurs/${programmeId}`), { params: this.p({ exercice: exercice?.toString() }) }); }
+
   // ---- saisies et validation
   taches(periodeId?: string | null) { return this.http.get<M.Tache[]>(this.u('/api/saisies/taches'), { params: this.p({ periodeId }) }); }
   avancement(noeudId: string, periodeId?: string | null) { return this.http.get<M.AvancementVue>(this.u('/api/saisies/avancement'), { params: this.p({ noeudId, periodeId }) }); }

@@ -30,13 +30,16 @@ Sur l'écran de connexion, saisir le code d'organisation **demo**, puis un des c
 
 | Identifiant | Profil | Ce qu'il voit / fait |
 |---|---|---|
-| `cprog` | Directrice générale | Tableau de bord du portefeuille, vue descendante complète |
-| `rprog` | Chef de programme 1 | Pilotage du programme, planification |
-| `raction` | Responsable de l'action 1.2 | Validation de 2e niveau |
+| `cprog` | Coordonnateur des programmes (CPROG), aussi RPROG du programme 2 | Vue complète, validation finale du cadre de performance, phases de la campagne CMR |
+| `rprog` | Responsable du programme 1 (RPROG) | Référentiels et cibles du programme, validation RPROG du suivi |
+| `raction` | Responsable de l'action 1.2 (RACTION) | Propositions de cibles, compléments, suivi trimestriel ; validation de 2e niveau des déclarations |
 | `ractivite` | Chef du service réseaux | Validation de 1er niveau des activités 1.1.x et 1.2.x |
 | `agent.physique` | Agent de suivi terrain | Saisie de l'avancement physique uniquement |
 | `agent.financier` | Comptable | Saisie des décaissements uniquement |
-| `cg` | Contrôleuse S&E | Lecture de tout, contestation |
+| `cg` | Contrôle de gestion (CG) | Lecture de tout, référentiels, retour des saisies de performance, contestation |
+| `cep` | Cellule d'études et de planification (CEP) | Saisie des cibles, retour des saisies de performance |
+| `rfim` | RFIM / DAGE | Lecture de tout (exécution budgétaire) |
+| `dpb` | Direction de la programmation budgétaire (DPB) | Lecture de tout |
 | `bailleur` | Partenaire financier | Lecture seule sur son périmètre |
 | `admin.acces` | Administrateur des accès | Comptes, unités, affectations de rôles |
 | `admin.fonctionnel` | Administrateur fonctionnel | Règles de calcul, niveaux, modèles de phasage, périodes, audit |
@@ -45,6 +48,10 @@ Sur l'écran de connexion, saisir le code d'organisation **demo**, puis un des c
 Le portefeuille de démonstration reproduit l'exemple du document de conception :
 l'activité 1.2.1 « Déploiement de l'intranet sur 12 sites » est à 42,1 % d'APP pour 52 % de TCB (IEB 0,81, critique) à fin T3,
 et une déclaration T4 à 47,5 % attend la validation de `ractivite`.
+
+Le cadre de performance de démonstration couvre la chaîne Objectif général › Programme › Objectif spécifique › Action ›
+Résultat attendu › Indicateur pondéré, une campagne CMR de l'année précédente en version LFI, la campagne de l'année en
+version initiale, et le suivi trimestriel de l'année (V0 à V2 clôturées, V3 ouverte : action 1.2 soumise, action 1.1 en brouillon).
 
 ### Développement sans Docker
 
@@ -89,6 +96,21 @@ Points clés :
 - **Traçabilité** : journal d'audit chaîné par empreinte SHA-256 (vérification d'intégrité dans l'écran Journal d'audit),
   périodes clôturées figées, contestation par nouvelle version.
 
+## Cadre de performance (cahier des charges GAR V1.1)
+
+Menu **Cadre de performance** du portail, API `/api/performance` :
+
+| Écran | Contenu |
+|---|---|
+| E-00 Tableau de bord de la performance | État des référentiels, avancement du CMR, appréciation de la version de suivi courante |
+| E-01 Référentiels du CMR | Objectifs généraux et spécifiques, résultats attendus, indicateurs (format, sens, périodicité, poids) ; brouillon › soumis › validé, obsolescence, pas d'auto-validation |
+| E-02 / E-03 CMR | Campagne par exercice (cadre stratégique, versions initiale, actualisée, PLF, LFI), cibles N+1 à N+3 et compléments par action, crédits lus depuis le budget |
+| E-04 Suivi de la performance | Versions V0 à V4 (règles PERF-01 à PERF-14), prévu / réalisé par trimestre, prévisions AE/CP, appréciation Efficacité · Efficience · Cohérence |
+
+Ce qui est conservé du socle : l'arbre Programme › Action › Activité et ses pondérations, le suivi de la réalisation
+(phases et jalons pondérés, APP) et le suivi des décaissements (engagé, liquidé, payé, TCB, IEB) avec leur double validation.
+L'exécution budgétaire du suivi de performance (AE engagées, CP consommés, crédits LFI et ouverts) est lue de ces saisies.
+
 ## Choix par défaut à valider
 
 Ces options sont actives par défaut, modifiables dans **Paramétrage › Règles de calcul**, et signalées par le badge
@@ -105,17 +127,25 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 | Saisie mobile hors ligne | prévue, pas encore livrée dans le socle |
 | Isolement des organisations | mutualisé (base dédiée et instance dédiée enregistrées, pas encore servies) |
 | Realms Keycloak | un realm par organisation |
+| Seuil d'efficacité (taux d'atteinte pondéré) | 100 % (PO-PERF-03, formule à valider) |
+| Cohérence (rythme de réalisation / rythme de consommation) | entre 0,85 et 1,15 (PO-PERF-03) |
+| Efficience | efficace et CP consommés ≤ CP prévus de la période (PO-PERF-03) |
 
 ## Prochaines étapes proposées
 
 1. Dépôt des pièces directement vers MinIO par URL présignée (pour les gros fichiers) et antivirus.
 2. Application mobile hors ligne pour les constats terrain (photos géolocalisées).
-3. Indicateurs GAR au-delà de l'avancement : dictionnaire d'indicateurs, cibles, réalisations, règles d'agrégation.
+3. Exports du CMR et des rapports trimestriels de performance (Excel, PDF) ; distinction AE / CP dans les lignes budgétaires.
 4. Sécurité au niveau des lignes PostgreSQL (RLS) en plus du filtrage applicatif ; double authentification pour les rôles d'administration.
 5. Exports (Excel, PDF) et connecteurs vers Metabase ou Superset.
 6. Tests de charge (Gatling) sur le scénario de fin de période à 2000 utilisateurs.
 
 ## Déploiement (recette et production)
+
+**Pour l'instant, GAR se déploie uniquement en local** (`docker compose up --build`, voir « Démarrer ») en attendant
+l'installation des serveurs de recette et de production. Le job de déploiement du workflow est désactivé tant que la
+variable de dépôt `DEPLOIEMENT_ACTIF` ne vaut pas `true` ; les tests et la construction des images continuent de tourner.
+Adresses prévues (provisoires, à confirmer) :
 
 | Environnement | Adresse | Branche |
 |---|---|---|

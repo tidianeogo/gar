@@ -45,7 +45,7 @@ public class ReferentielPerfService {
     public record Droits(boolean ecrire, boolean valider, boolean retourner) {}
     public record ElementVue(UUID id, String type, String code, String libelle, String statut, Integer anneeFinValidite,
                              String etat, String motif, UUID parentId, Droits droits, Map<String, Object> details) {}
-    public record ProgrammeVue(UUID id, String code, String libelle, List<ActionVue> actions) {}
+    public record ProgrammeVue(UUID id, String code, String libelle, List<ActionVue> actions, Droits droits) {}
     public record ActionVue(UUID id, String code, String libelle, UUID objectifSpecifiqueId) {}
     public record Referentiel(List<ProgrammeVue> programmes, List<ElementVue> objectifs, List<ElementVue> resultats,
                               List<ElementVue> indicateurs, Droits droitsMinistere) {}
@@ -65,7 +65,7 @@ public class ReferentielPerfService {
                 acts.add(new ActionVue(a.getId(), a.getCode(), a.getLibelle(),
                         rattachements.findByActionId(a.getId()).map(ActionObjectif::getObjectifId).orElse(null)));
             }
-            progs.add(new ProgrammeVue(p.getId(), p.getCode(), p.getLibelle(), acts));
+            progs.add(new ProgrammeVue(p.getId(), p.getCode(), p.getLibelle(), acts, droits(p)));
         }
         List<ElementVue> obj = new ArrayList<>();
         for (ObjectifPerf o : objectifs.findAllByOrderByTypeAscCodeAsc()) {

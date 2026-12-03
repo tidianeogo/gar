@@ -61,6 +61,17 @@ const LIBELLES: Record<string, string> = {
   RELEVE_DECISIONS: 'Relevé de décisions', RAPPORT_AVANCEMENT: "Rapport d'avancement", PRESENTATION: 'Support de présentation', AUTRE: 'Autre document',
   LIVRABLE: 'Livrable', RAPPORT: 'Rapport', ETUDE: 'Étude', OUVRAGE: 'Ouvrage / réception', LOGICIEL: 'Logiciel', FORMATION: 'Formation',
   PRORATA: 'Au prorata des poids validés', ECHEANCE: 'Livrables échus seulement',
+  // GAR : cadre de performance
+  OBSOLETE: 'Obsolète', VERT: 'Vert', ROUGE: 'Rouge', GENERAL: 'Objectif général', SPECIFIQUE: 'Objectif spécifique',
+  RESULTAT: 'Résultat attendu', INDICATEUR: 'Indicateur', NOMBRE: 'Nombre', POURCENTAGE: 'Pourcentage', DATE: 'Date',
+  HAUSSE: 'À la hausse', BAISSE: 'À la baisse', TRIMESTRIELLE: 'Trimestrielle', SEMESTRIELLE: 'Semestrielle',
+  CADRE_STRATEGIQUE: 'Cadre stratégique (DPBEP)', VERSION_INITIALE: 'Version initiale', VERSION_ACTUALISEE: 'Version actualisée',
+  VERSION_PLF: 'Version PLF', VERSION_LFI: 'Version finale (LFI)',
+  AXE_PND: 'Axe du PND', MODE_CALCUL: 'Mode de calcul', METHODE_COLLECTE: 'Méthode de collecte', SOURCE_DONNEES: 'Source des données',
+  PERIODICITE_COLLECTE: 'Périodicité de collecte', RESPONSABLE_COLLECTE: 'Responsable de la collecte',
+  CIBLES: 'Cibles', COMPLEMENTS: 'Compléments', SUIVI: 'Suivi trimestriel', INDICATEURS: 'Indicateurs', APP: 'Avancement physique pondéré',
+  CPROG: 'Coordonnateur des programmes', RPROG: 'Responsable de programme', RACTION: "Responsable d'action", RACTIVITE: "Responsable d'activité",
+  CG: 'Contrôleur de gestion', CEP: "Cellule d'études et de planification", RFIM_DAGE: 'RFIM / DAGE', DPB: 'DPB',
 };
 
 /** Libellé français d'un code. */

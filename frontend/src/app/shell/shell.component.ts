@@ -67,10 +67,16 @@ export class ShellComponent {
       ];
       if (s.aRole('CG', 'CPROG', 'RPROG', 'RACTION')) pilotage.push({ route: '/correlation', libelle: 'Corrélation APP / TCB' });
       g.push({ num: '01', titre: 'Pilotage', liens: pilotage });
+      g.push({ num: '02', titre: 'Cadre de performance', liens: [
+        { route: '/performance', libelle: 'Tableau de bord de la performance', exact: true },
+        { route: '/performance/referentiel', libelle: 'Référentiels du CMR' },
+        { route: '/performance/cmr', libelle: 'CMR du ministère' },
+        { route: '/performance/suivi', libelle: 'Suivi de la performance' },
+      ] });
       const saisie: Lien[] = [];
       if (s.aRole('AGENT_PHYSIQUE', 'AGENT_FINANCIER')) saisie.push({ route: '/saisies', libelle: 'Mes saisies' });
       if (s.aRole('RACTIVITE', 'RACTION', 'RPROG', 'CPROG')) saisie.push({ route: '/validations', libelle: 'À valider' });
-      if (saisie.length) g.push({ num: '02', titre: 'Saisie et validation', liens: saisie });
+      if (saisie.length) g.push({ num: String(g.length + 1).padStart(2, '0'), titre: 'Saisie et validation', liens: saisie });
     }
     const admin: Lien[] = [];
     if (s.aModule('ADMIN_ACCES')) admin.push({ route: '/admin/acces', libelle: 'Comptes et habilitations' });
