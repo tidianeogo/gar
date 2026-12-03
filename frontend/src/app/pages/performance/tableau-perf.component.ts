@@ -77,7 +77,7 @@ const LIBELLES_REF: Record<string, string> = {
               } @empty { <tr><td colspan="7" class="discret">Aucun programme dans votre périmètre.</td></tr> }
             </tbody>
           </table>
-          <p class="petit discret">Une action est appréciée lorsque la version de suivi porte des réalisations. Sont comptées les actions au vert sur l'axe :
+          <p class="petit discret">Une action est appréciée lorsqu'au moins un de ses indicateurs porte un réalisé et une cible sur le trimestre de la version. Sont comptées les actions au vert sur l'axe :
             efficacité Teff ≥ 100 %, efficience Teff / Tfin ≥ 1, cohérence |Teff − Tfin| ≤ 10 points (seuils paramétrables).</p>
         </div>
       </div>

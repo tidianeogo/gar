@@ -170,7 +170,8 @@ public class PerformanceController {
             int nv = 0, ef = 0, en = 0, co = 0, ap = 0;
             for (SuiviPerfService.ActionSuivi a : sp.actions()) {
                 if (a.etat() != null && HabilitationsPerf.VALIDE.equals(a.etat().etat())) nv++;
-                if (a.appreciation() == null) continue;
+                // appréciée = au moins un indicateur mesuré sur le trimestre de la version (sinon les trois axes sont « non appréciés »)
+                if (a.appreciation() == null || a.appreciation().efficacite().statut() == null) continue;
                 ap++;
                 if (SuiviPerfService.VERT.equals(a.appreciation().efficacite().statut())) ef++;
                 if (SuiviPerfService.VERT.equals(a.appreciation().efficience().statut())) en++;
