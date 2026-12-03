@@ -59,6 +59,7 @@ public class DemoDataLoader implements ApplicationRunner {
     private final ConsolidationService consolidation;
     private final TransactionTemplate tx;
     private final DemoGouvernance gouvernance;
+    private final DemoPerformance performance;
 
     private final Map<String, Utilisateur> u = new HashMap<>();
 
@@ -69,8 +70,10 @@ public class DemoDataLoader implements ApplicationRunner {
                           LigneBudgetRepository budgets, PeriodeRepository periodes, PeriodeService periodeService,
                           DeclAvancementRepository declAv, LigneAvancementRepository lignesAv, JalonFranchiRepository franchis,
                           DeclDecaissementRepository declDec, ValidationRepository validations,
-                          ConsolidationService consolidation, PlatformTransactionManager tm, DemoGouvernance gouvernance) {
+                          ConsolidationService consolidation, PlatformTransactionManager tm, DemoGouvernance gouvernance,
+                          DemoPerformance performance) {
         this.gouvernance = gouvernance;
+        this.performance = performance;
         this.tenants = tenants; this.registry = registry; this.provisioning = provisioning; this.utilisateurs = utilisateurs;
         this.unites = unites; this.affectations = affectations; this.niveaux = niveaux; this.modeles = modeles;
         this.phasesModele = phasesModele; this.noeuds = noeuds; this.phases = phases; this.jalons = jalons;
@@ -85,6 +88,11 @@ public class DemoDataLoader implements ApplicationRunner {
         if (existante.isPresent()) {
             // Organisation créée par une version antérieure : on ajoute seulement la gouvernance et les livrables (v0.2).
             TenantContext.executer(existante.get().getId(), () -> {
+                if (!Boolean.TRUE.equals(tx.execute(s -> performance.present()))) {
+                    LOG.info("Ajout du cadre de performance de démonstration…");
+                    try { tx.executeWithoutResult(s -> performance.peupler()); }
+                    catch (RuntimeException e) { LOG.warn("Cadre de performance de démonstration non ajouté (comptes de démonstration antérieurs ?) : {}", e.toString()); }
+                }
                 if (Boolean.TRUE.equals(tx.execute(s -> gouvernance.present()))) {
                     LOG.info("Organisation de démonstration déjà présente");
                 } else {
@@ -100,7 +108,7 @@ public class DemoDataLoader implements ApplicationRunner {
         Tenant t = tx.execute(s -> {
             Tenant x = new Tenant();
             x.setCode("demo");
-            x.setNom("Agence nationale du numérique (démonstration)");
+            x.setNom("Ministère de l'Économie numérique (démonstration)");
             x.setType("ADMINISTRATION_PUBLIQUE");
             x.setRealmKeycloak("gar-demo");
             x.setDevise("XOF");
@@ -112,6 +120,7 @@ public class DemoDataLoader implements ApplicationRunner {
             tx.executeWithoutResult(s -> peupler());
             tx.executeWithoutResult(s -> gouvernance.peupler());
             tx.executeWithoutResult(s -> consolidation.recalculerToutesPeriodes());
+            tx.executeWithoutResult(s -> performance.peupler());
             return null;
         });
         registry.invalider();
@@ -122,27 +131,31 @@ public class DemoDataLoader implements ApplicationRunner {
         int an = LocalDate.now().getYear();
         // ---------------------------------------------------------------- arbre organisationnel
         UniteOrg racine = unites.findAllByOrderByCheminAsc().get(0);
-        UniteOrg dg = unite(racine, "DG", "Direction générale");
+        UniteOrg dg = unite(racine, "SG", "Secrétariat général");
         UniteOrg dsi = unite(racine, "DIN", "Direction des infrastructures numériques");
-        UniteOrg dse = unite(racine, "DSE", "Direction du suivi-évaluation");
-        UniteOrg daf = unite(racine, "DAF", "Direction administrative et financière");
+        UniteOrg dse = unite(racine, "CEP", "Cellule d'études et de planification");
+        UniteOrg daf = unite(racine, "DAGE", "Direction de l'administration générale et de l'équipement");
+        UniteOrg cgx = unite(racine, "CG", "Contrôle de gestion");
         UniteOrg sr = unite(dsi, "SRES", "Service réseaux");
 
         utilisateur("admin.acces", null, null, null, null, null);  // créé par le provisionnement
         utilisateur("admin.fonctionnel", "Ousmane", "Faye", "Administrateur fonctionnel", dse, "ADMIN_FONCTIONNEL,AUDITEUR");
-        utilisateur("decideur", "Aminata", "Diop", "Directrice générale", dg, null);
-        utilisateur("chef.programme", "Moussa", "Ndiaye", "Chef du programme Infrastructures", dsi, null);
-        utilisateur("resp.action", "Khady", "Fall", "Responsable de l'action 1.2", dsi, null);
-        utilisateur("resp.activite", "Ibrahima", "Sow", "Chef du service réseaux", sr, null);
+        utilisateur("cprog", "Aminata", "Diop", "Secrétaire générale, coordonnatrice des programmes", dg, null);
+        utilisateur("rprog", "Moussa", "Ndiaye", "Responsable du programme 1 « Infrastructures et services numériques »", dsi, null);
+        utilisateur("raction", "Khady", "Fall", "Responsable de l'action 1.2", dsi, null);
+        utilisateur("ractivite", "Ibrahima", "Sow", "Chef du service réseaux", sr, null);
         utilisateur("agent.physique", "Mariama", "Ba", "Ingénieure de suivi terrain", sr, null);
         utilisateur("agent.financier", "Cheikh", "Gueye", "Comptable matières", daf, null);
-        utilisateur("controleur", "Ndèye", "Mbaye", "Contrôleuse S&E", dse, null);
+        utilisateur("cg", "Ndèye", "Mbaye", "Contrôleuse de gestion", cgx, null);
+        utilisateur("cep", "Abdoulaye", "Kane", "Chef de la cellule d'études et de planification", dse, null);
+        utilisateur("rfim", "Awa", "Sy", "Directrice de l'administration générale et de l'équipement", daf, null);
+        utilisateur("dpb", "Pape", "Diallo", "Direction de la programmation budgétaire (ministère des Finances)", null, null);
         utilisateur("bailleur", "Lecteur", "Bailleur", "Partenaire technique et financier", null, null);
-        hierarchie("chef.programme", "decideur");
-        hierarchie("resp.action", "chef.programme");
-        hierarchie("resp.activite", "resp.action");
-        hierarchie("agent.physique", "resp.activite");
-        hierarchie("controleur", "decideur");
+        hierarchie("rprog", "cprog");
+        hierarchie("raction", "rprog");
+        hierarchie("ractivite", "raction");
+        hierarchie("agent.physique", "ractivite");
+        hierarchie("cg", "cprog");
 
         // ---------------------------------------------------------------- périodes : 2026 par trimestre
         List<Periode> pers = periodes.findAllByOrderByDebutAsc();
@@ -192,20 +205,23 @@ public class DemoDataLoader implements ApplicationRunner {
         }
 
         // ---------------------------------------------------------------- affectations
-        affecter("decideur", RoleMetier.DECIDEUR, null);
-        affecter("controleur", RoleMetier.CONTROLEUR_SE, null);
-        affecter("chef.programme", RoleMetier.CHEF_PROGRAMME, p1);
+        affecter("cprog", RoleMetier.CPROG, null);
+        affecter("cg", RoleMetier.CG, null);
+        affecter("cep", RoleMetier.CEP, null);
+        affecter("rfim", RoleMetier.RFIM_DAGE, null);
+        affecter("dpb", RoleMetier.DPB, null);
+        affecter("rprog", RoleMetier.RPROG, p1);
         affecter("bailleur", RoleMetier.LECTEUR_EXTERNE, p1);
-        affecter("resp.action", RoleMetier.RESP_ACTION, a12);
-        affecter("resp.action", RoleMetier.RESP_ACTION, a11);
-        affecter("resp.activite", RoleMetier.RESP_ACTIVITE, x121);
-        affecter("resp.activite", RoleMetier.RESP_ACTIVITE, x122);
-        affecter("resp.activite", RoleMetier.RESP_ACTIVITE, a11);
+        affecter("raction", RoleMetier.RACTION, a12);
+        affecter("raction", RoleMetier.RACTION, a11);
+        affecter("ractivite", RoleMetier.RACTIVITE, x121);
+        affecter("ractivite", RoleMetier.RACTIVITE, x122);
+        affecter("ractivite", RoleMetier.RACTIVITE, a11);
         affecter("agent.physique", RoleMetier.AGENT_PHYSIQUE, a12);
         affecter("agent.physique", RoleMetier.AGENT_PHYSIQUE, a11);
         affecter("agent.financier", RoleMetier.AGENT_FINANCIER, a12);
         affecter("agent.financier", RoleMetier.AGENT_FINANCIER, a11);
-        affecter("decideur", RoleMetier.CHEF_PROGRAMME, p2);
+        affecter("cprog", RoleMetier.RPROG, p2);
 
         // ---------------------------------------------------------------- saisies
         // 1.2.1 : APP fin T3 = 10 + 5 + 65×5/12 + 0 = 42,1 % ; payé 260 M sur 500 M → IEB 0,81 (critique)
@@ -413,9 +429,9 @@ public class DemoDataLoader implements ApplicationRunner {
 
     private void tracerValidations(String type, UUID id, StatutDeclaration statut) {
         if (statut == StatutDeclaration.VALIDEE_N1 || statut == StatutDeclaration.VALIDEE || statut == StatutDeclaration.FIGEE)
-            validation(type, id, 1, "resp.activite");
+            validation(type, id, 1, "ractivite");
         if (statut == StatutDeclaration.VALIDEE || statut == StatutDeclaration.FIGEE)
-            validation(type, id, 2, "resp.action");
+            validation(type, id, 2, "raction");
     }
 
     private void validation(String type, UUID id, int etape, String qui) {

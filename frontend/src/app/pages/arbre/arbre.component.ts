@@ -125,7 +125,7 @@ export class ArbreComponent {
   }
 
   peutCreerRacine() {
-    return (this.session.moi()?.affectations ?? []).some(a => !a.noeudId && ['DECIDEUR', 'CHEF_PROGRAMME'].includes(a.role));
+    return (this.session.moi()?.affectations ?? []).some(a => !a.noeudId && ['CPROG', 'RPROG'].includes(a.role));
   }
   libelleRacine() { return (this.session.niveau(1)?.libelle ?? 'programme').toLowerCase(); }
 }

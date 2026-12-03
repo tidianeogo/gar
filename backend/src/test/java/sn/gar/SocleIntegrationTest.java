@@ -67,7 +67,7 @@ class SocleIntegrationTest {
     }
 
     String periode(String code) throws Exception {
-        for (JsonNode p : get("/api/moi", qui("decideur", "UTILISATEUR")).get("periodes"))
+        for (JsonNode p : get("/api/moi", qui("cprog", "UTILISATEUR")).get("periodes"))
             if (p.get("code").asText().endsWith(code)) return p.get("id").asText();
         throw new AssertionError("période " + code);
     }
@@ -75,12 +75,12 @@ class SocleIntegrationTest {
     @Test @Order(1)
     void consolidationReprendExempleConception() throws Exception {
         String t3 = periode("T3");
-        JsonNode racines = get("/api/noeuds/racines?periodeId=" + t3, qui("decideur", "UTILISATEUR"));
+        JsonNode racines = get("/api/noeuds/racines?periodeId=" + t3, qui("cprog", "UTILISATEUR"));
         assertThat(racines).hasSize(2);
         JsonNode p1 = noeud(racines, "1");
-        JsonNode actions = get("/api/noeuds/" + p1.get("id").asText() + "/enfants?periodeId=" + t3, qui("decideur", "UTILISATEUR"));
+        JsonNode actions = get("/api/noeuds/" + p1.get("id").asText() + "/enfants?periodeId=" + t3, qui("cprog", "UTILISATEUR"));
         JsonNode a12 = noeud(actions, "1.2");
-        JsonNode acts = get("/api/noeuds/" + a12.get("id").asText() + "/enfants?periodeId=" + t3, qui("decideur", "UTILISATEUR"));
+        JsonNode acts = get("/api/noeuds/" + a12.get("id").asText() + "/enfants?periodeId=" + t3, qui("cprog", "UTILISATEUR"));
         JsonNode x121 = noeud(acts, "1.2.1").get("conso");
         // § 2.4 : APP 42,1 %, TCB 52,0 %, IEB 0,81 critique
         assertThat(x121.get("appStrategique").decimalValue().doubleValue()).isBetween(42.0, 42.2);
@@ -129,24 +129,24 @@ class SocleIntegrationTest {
     void circuitDeValidationEtRecalcul() throws Exception {
         String t4 = periode("T4");
         // le responsable d'activité voit les deux déclarations côte à côte
-        JsonNode av = get("/api/validations?periodeId=" + t4, qui("resp.activite", "UTILISATEUR"));
+        JsonNode av = get("/api/validations?periodeId=" + t4, qui("ractivite", "UTILISATEUR"));
         JsonNode item = null;
         for (JsonNode x : av) if ("1.2.1".equals(x.get("code").asText())) item = x;
         assertThat(item).isNotNull();
         assertThat(item.get("peutValiderAvancement").asBoolean()).isTrue();
         String declId = item.get("avancement").get("id").asText();
         // un rejet sans motif est refusé
-        send(post("/api/validations"), qui("resp.activite", "UTILISATEUR"),
+        send(post("/api/validations"), qui("ractivite", "UTILISATEUR"),
                 java.util.Map.of("objetType", "AVANCEMENT", "objetId", declId, "decision", "REJETE"), 400);
-        send(post("/api/validations"), qui("resp.activite", "UTILISATEUR"),
+        send(post("/api/validations"), qui("ractivite", "UTILISATEUR"),
                 java.util.Map.of("objetType", "AVANCEMENT", "objetId", declId, "decision", "VALIDE"), 200);
         // l'agent physique ne peut pas valider
         send(post("/api/validations"), qui("agent.physique", "UTILISATEUR"),
                 java.util.Map.of("objetType", "AVANCEMENT", "objetId", declId, "decision", "VALIDE"), 403);
-        send(post("/api/validations"), qui("resp.action", "UTILISATEUR"),
+        send(post("/api/validations"), qui("raction", "UTILISATEUR"),
                 java.util.Map.of("objetType", "AVANCEMENT", "objetId", declId, "decision", "VALIDE"), 200);
         // 6 sites sur 12 : APP = 10 + 5 + 65 × 6/12 = 47,5 %
-        JsonNode synth = get("/api/tableau-de-bord?periodeId=" + t4, qui("resp.activite", "UTILISATEUR"));
+        JsonNode synth = get("/api/tableau-de-bord?periodeId=" + t4, qui("ractivite", "UTILISATEUR"));
         assertThat(synth.get("titre").asText()).isEqualTo("Portefeuille");
         JsonNode x121 = noeud(synth.get("elements"), "1.2.1");
         assertThat(x121.get("conso").get("appStrategique").decimalValue().doubleValue()).isBetween(47.4, 47.6);
@@ -175,10 +175,10 @@ class SocleIntegrationTest {
         assertThat(refus.get("detail").asText()).contains("PV de réception du lot 2");
         // le responsable d'action valide le livrable L4 soumis par le responsable d'activité (30 %) → 85 % débloqués
         String l4 = null;
-        for (JsonNode l : get("/api/noeuds/" + n121 + "/livrables", qui("resp.action", "UTILISATEUR")).get("livrables"))
+        for (JsonNode l : get("/api/noeuds/" + n121 + "/livrables", qui("raction", "UTILISATEUR")).get("livrables"))
             if ("L4".equals(l.get("code").asText())) l4 = l.get("id").asText();
-        send(post("/api/livrables/" + l4 + "/decision"), qui("resp.activite", "UTILISATEUR"), java.util.Map.of("decision", "VALIDE"), 403);
-        send(post("/api/livrables/" + l4 + "/decision"), qui("resp.action", "UTILISATEUR"), java.util.Map.of("decision", "VALIDE"), 200);
+        send(post("/api/livrables/" + l4 + "/decision"), qui("ractivite", "UTILISATEUR"), java.util.Map.of("decision", "VALIDE"), 403);
+        send(post("/api/livrables/" + l4 + "/decision"), qui("raction", "UTILISATEUR"), java.util.Map.of("decision", "VALIDE"), 200);
         // débloqué ; reste la pièce comptable exigée au-delà de 10 M (MinIO absent des tests : on relève le seuil)
         send(post("/api/saisies/decaissement/" + d.get("id").asText() + "/soumettre"), fin, java.util.Map.of(), 400);
         send(put("/api/admin/parametrage/parametres/seuil_preuve_decaissement"), qui("admin.fonctionnel", "UTILISATEUR", "ADMIN_FONCTIONNEL"),
@@ -191,14 +191,14 @@ class SocleIntegrationTest {
 
     @Test @Order(6)
     void vueAscendanteEtPerimetre() throws Exception {
-        JsonNode c = get("/api/contribution", qui("resp.activite", "UTILISATEUR"));
+        JsonNode c = get("/api/contribution", qui("ractivite", "UTILISATEUR"));
         assertThat(c).isNotEmpty();
         JsonNode chaine = c.get(0);
         assertThat(chaine.get(chaine.size() - 1).get("noeud").get("parentId").isNull()).isTrue();
         // le responsable d'activité ne voit pas le programme 2
-        JsonNode racines = get("/api/noeuds/racines", qui("decideur", "UTILISATEUR"));
+        JsonNode racines = get("/api/noeuds/racines", qui("cprog", "UTILISATEUR"));
         String p2 = noeud(racines, "2").get("id").asText();
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/noeuds/" + p2).with(qui("resp.activite", "UTILISATEUR")))
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/noeuds/" + p2).with(qui("ractivite", "UTILISATEUR")))
                 .andExpect(status().isForbidden());
     }
 
@@ -214,7 +214,7 @@ class SocleIntegrationTest {
                 .andExpect(status().isForbidden());
         // un utilisateur de l'organisation ne peut pas utiliser la console plateforme
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/plateforme/organisations")
-                .with(qui("decideur", "UTILISATEUR"))).andExpect(status().isForbidden());
+                .with(qui("cprog", "UTILISATEUR"))).andExpect(status().isForbidden());
     }
 
     @Test @Order(8)
@@ -237,7 +237,7 @@ class SocleIntegrationTest {
 
     @Test @Order(9)
     void regulariteDesComitesAgregeeParSomme() throws Exception {
-        RequestPostProcessor dec = qui("decideur", "UTILISATEUR");
+        RequestPostProcessor dec = qui("cprog", "UTILISATEUR");
         String p1 = noeudParCode("1").get("id").asText(), a12 = noeudParCode("1.2").get("id").asText();
         JsonNode c12 = noeud(get("/api/noeuds/" + p1 + "/enfants", dec), "1.2").get("conso");
         int attendues = 0, conformes = 0;
@@ -270,7 +270,7 @@ class SocleIntegrationTest {
 
     @Test @Order(10)
     void livrablesPonderesEtSuspensionDesPaiements() throws Exception {
-        RequestPostProcessor ra = qui("resp.activite", "UTILISATEUR");
+        RequestPostProcessor ra = qui("ractivite", "UTILISATEUR");
         String x112 = noeudParCode("1.1.2").get("id").asText();
         send(post("/api/noeuds/" + x112 + "/livrables"), ra, java.util.Map.of("libelle", "Rapport d'installation", "poids", 60,
                 "echeance", "2030-01-31"), 200);
@@ -283,25 +283,25 @@ class SocleIntegrationTest {
         send(patch("/api/livrables/" + id), ra, java.util.Map.of("libelle", "Rapport d'installation", "poids", 60, "echeance", "2030-01-31",
                 "preuveRequise", false), 200);
         send(post("/api/livrables/" + id + "/soumettre"), ra, java.util.Map.of(), 200);
-        send(post("/api/livrables/" + id + "/decision"), qui("resp.action", "UTILISATEUR"), java.util.Map.of("decision", "REJETE"), 400);
-        send(post("/api/livrables/" + id + "/decision"), qui("resp.action", "UTILISATEUR"), java.util.Map.of("decision", "VALIDE"), 200);
+        send(post("/api/livrables/" + id + "/decision"), qui("raction", "UTILISATEUR"), java.util.Map.of("decision", "REJETE"), 400);
+        send(post("/api/livrables/" + id + "/decision"), qui("raction", "UTILISATEUR"), java.util.Map.of("decision", "VALIDE"), 200);
         JsonNode deb = get("/api/noeuds/" + x112 + "/livrables", ra).get("deblocage");
         assertThat(deb.get("partDebloquee").decimalValue().doubleValue()).isEqualTo(100.0);
         // programme 2 : stratégie échue non validée → paiements suspendus dans toutes ses activités
         String x211 = noeudParCode("2.1.1").get("id").asText();
-        JsonNode d2 = get("/api/noeuds/" + x211 + "/livrables", qui("decideur", "UTILISATEUR")).get("deblocage");
+        JsonNode d2 = get("/api/noeuds/" + x211 + "/livrables", qui("cprog", "UTILISATEUR")).get("deblocage");
         assertThat(d2.get("suspendu").asBoolean()).isTrue();
         assertThat(d2.get("blocages").get(0).asText()).contains("Stratégie nationale des données");
         // indicateur de livrables consolidé et alerte de retard
-        JsonNode p2 = noeud(get("/api/noeuds/racines", qui("decideur", "UTILISATEUR")), "2");
+        JsonNode p2 = noeud(get("/api/noeuds/racines", qui("cprog", "UTILISATEUR")), "2");
         assertThat(p2.get("conso").get("nbLivrablesRetard").asInt()).isGreaterThanOrEqualTo(1);
-        JsonNode alertes = get("/api/alertes", qui("decideur", "UTILISATEUR"));
+        JsonNode alertes = get("/api/alertes", qui("cprog", "UTILISATEUR"));
         assertThat(alertes.findValuesAsText("code")).contains("LIVRABLE_EN_RETARD");
     }
 
     @Test @Order(11)
     void comiteAuBonNiveauEtReunionTenue() throws Exception {
-        RequestPostProcessor ra = qui("resp.activite", "UTILISATEUR");
+        RequestPostProcessor ra = qui("ractivite", "UTILISATEUR");
         String a11 = noeudParCode("1.1").get("id").asText(), x112 = noeudParCode("1.1.2").get("id").asText();
         // un comité technique se rattache à une activité, pas à une action
         send(post("/api/noeuds/" + a11 + "/comites"), ra, java.util.Map.of("typeCode", "TECHNIQUE"), 400);
@@ -331,12 +331,12 @@ class SocleIntegrationTest {
         send(put("/api/admin/parametrage/types-comites/" + tech), af, java.util.Map.of("frequenceMois", 13), 400);
         // un utilisateur métier ne paramètre pas
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/parametrage/types-comites")
-                .with(qui("decideur", "UTILISATEUR"))).andExpect(status().isForbidden());
+                .with(qui("cprog", "UTILISATEUR"))).andExpect(status().isForbidden());
     }
 
     @Test @Order(13)
     void reouvertureReserveeAuResponsableAvecMotif() throws Exception {
-        RequestPostProcessor ra = qui("resp.activite", "UTILISATEUR");
+        RequestPostProcessor ra = qui("ractivite", "UTILISATEUR");
         RequestPostProcessor ap = qui("agent.physique", "UTILISATEUR");
         String x = noeudParCode("1.1.2").get("id").asText();
         assertThat(get("/api/noeuds/" + x, ra).get("noeud").get("statut").asText()).isEqualTo("EN_COURS");

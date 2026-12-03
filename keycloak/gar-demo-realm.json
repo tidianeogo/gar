@@ -93,12 +93,12 @@
       ]
     },
     {
-      "username": "decideur",
+      "username": "cprog",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Aminata",
       "lastName": "Diop",
-      "email": "decideur@demo.gar.local",
+      "email": "cprog@demo.gar.local",
       "credentials": [
         {
           "type": "password",
@@ -111,12 +111,12 @@
       ]
     },
     {
-      "username": "chef.programme",
+      "username": "rprog",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Moussa",
       "lastName": "Ndiaye",
-      "email": "chef.programme@demo.gar.local",
+      "email": "rprog@demo.gar.local",
       "credentials": [
         {
           "type": "password",
@@ -129,12 +129,12 @@
       ]
     },
     {
-      "username": "resp.action",
+      "username": "raction",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Khady",
       "lastName": "Fall",
-      "email": "resp.action@demo.gar.local",
+      "email": "raction@demo.gar.local",
       "credentials": [
         {
           "type": "password",
@@ -147,12 +147,12 @@
       ]
     },
     {
-      "username": "resp.activite",
+      "username": "ractivite",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Ibrahima",
       "lastName": "Sow",
-      "email": "resp.activite@demo.gar.local",
+      "email": "ractivite@demo.gar.local",
       "credentials": [
         {
           "type": "password",
@@ -201,12 +201,66 @@
       ]
     },
     {
-      "username": "controleur",
+      "username": "cg",
       "enabled": true,
       "emailVerified": true,
       "firstName": "Ndèye",
       "lastName": "Mbaye",
-      "email": "controleur@demo.gar.local",
+      "email": "cg@demo.gar.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "UTILISATEUR"
+      ]
+    },
+    {
+      "username": "cep",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Abdoulaye",
+      "lastName": "Kane",
+      "email": "cep@demo.gar.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "UTILISATEUR"
+      ]
+    },
+    {
+      "username": "rfim",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Awa",
+      "lastName": "Sy",
+      "email": "rfim@demo.gar.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "UTILISATEUR"
+      ]
+    },
+    {
+      "username": "dpb",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Pape",
+      "lastName": "Diallo",
+      "email": "dpb@demo.gar.local",
       "credentials": [
         {
           "type": "password",

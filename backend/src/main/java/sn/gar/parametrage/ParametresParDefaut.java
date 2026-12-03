@@ -27,6 +27,9 @@ public final class ParametresParDefaut {
     public static final String DEBLOCAGE_PAIEMENTS = "deblocage_paiements";
     public static final String AVANCE_DEMARRAGE = "avance_demarrage_pct";
     public static final String SEUIL_REGULARITE = "seuil_regularite_comites";
+    public static final String SEUIL_EFFICACITE = "perf_seuil_efficacite";
+    public static final String COHERENCE_BASSE = "perf_coherence_borne_basse";
+    public static final String COHERENCE_HAUTE = "perf_coherence_borne_haute";
 
     public static final Map<String, Definition> CATALOGUE = new LinkedHashMap<>();
 
@@ -70,6 +73,18 @@ public final class ParametresParDefaut {
         add(new Definition(SEUIL_REGULARITE, "Seuil de régularité des comités (%)",
                 "En dessous : alerte de vigilance ; en dessous de la moitié du seuil : alerte critique.",
                 "NOMBRE", "80", null, true));
+    }
+
+    static {
+        add(new Definition(SEUIL_EFFICACITE, "Appréciation : seuil d'efficacité (%)",
+                "Part pondérée des indicateurs de l'action qui atteignent leur cible de la période au-delà de laquelle l'action est jugée efficace (vert). Formule proposée, PO-PERF-03.",
+                "NOMBRE", "100", null, true));
+        add(new Definition(COHERENCE_BASSE, "Appréciation : borne basse de cohérence",
+                "Rapport rythme de réalisation / rythme de consommation des crédits en dessous duquel l'exécution est jugée incohérente (sur-consommation sans résultat). PO-PERF-03.",
+                "NOMBRE", "0.85", null, true));
+        add(new Definition(COHERENCE_HAUTE, "Appréciation : borne haute de cohérence",
+                "Rapport au-dessus duquel l'exécution est jugée incohérente (sous-consommation malgré un bon résultat). PO-PERF-03.",
+                "NOMBRE", "1.15", null, true));
     }
 
     private static void add(Definition d) { CATALOGUE.put(d.cle(), d); }

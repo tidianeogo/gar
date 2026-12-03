@@ -30,13 +30,13 @@ Sur l'écran de connexion, saisir le code d'organisation **demo**, puis un des c
 
 | Identifiant | Profil | Ce qu'il voit / fait |
 |---|---|---|
-| `decideur` | Directrice générale | Tableau de bord du portefeuille, vue descendante complète |
-| `chef.programme` | Chef de programme 1 | Pilotage du programme, planification |
-| `resp.action` | Responsable de l'action 1.2 | Validation de 2e niveau |
-| `resp.activite` | Chef du service réseaux | Validation de 1er niveau des activités 1.1.x et 1.2.x |
+| `cprog` | Directrice générale | Tableau de bord du portefeuille, vue descendante complète |
+| `rprog` | Chef de programme 1 | Pilotage du programme, planification |
+| `raction` | Responsable de l'action 1.2 | Validation de 2e niveau |
+| `ractivite` | Chef du service réseaux | Validation de 1er niveau des activités 1.1.x et 1.2.x |
 | `agent.physique` | Agent de suivi terrain | Saisie de l'avancement physique uniquement |
 | `agent.financier` | Comptable | Saisie des décaissements uniquement |
-| `controleur` | Contrôleuse S&E | Lecture de tout, contestation |
+| `cg` | Contrôleuse S&E | Lecture de tout, contestation |
 | `bailleur` | Partenaire financier | Lecture seule sur son périmètre |
 | `admin.acces` | Administrateur des accès | Comptes, unités, affectations de rôles |
 | `admin.fonctionnel` | Administrateur fonctionnel | Règles de calcul, niveaux, modèles de phasage, périodes, audit |
@@ -44,7 +44,7 @@ Sur l'écran de connexion, saisir le code d'organisation **demo**, puis un des c
 
 Le portefeuille de démonstration reproduit l'exemple du document de conception :
 l'activité 1.2.1 « Déploiement de l'intranet sur 12 sites » est à 42,1 % d'APP pour 52 % de TCB (IEB 0,81, critique) à fin T3,
-et une déclaration T4 à 47,5 % attend la validation de `resp.activite`.
+et une déclaration T4 à 47,5 % attend la validation de `ractivite`.
 
 ### Développement sans Docker
 

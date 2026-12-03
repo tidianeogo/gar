@@ -56,21 +56,21 @@ public class DemoGouvernance {
         Noeud p1 = n("1"), p2 = n("2"), a11 = n("1.1"), a12 = n("1.2"), x111 = n("1.1.1"), x121 = n("1.2.1"), x122 = n("1.2.2"), x141 = n("1.4.1");
 
         // ---------------------------------------------------------------- comités et réunions
-        Comite cp1 = comite(p1, "PILOTAGE", "Comité de pilotage du programme 1", d(1, 15), "Aminata Diop, Directrice générale", "Direction du suivi-évaluation");
+        Comite cp1 = comite(p1, "PILOTAGE", "Comité de pilotage du programme 1", d(1, 15), "Aminata Diop, coordonnatrice des programmes", "Cellule d'études et de planification");
         tenue(cp1, d(6, 25), 5, Set.of());
         planifiee(cp1, d(12, 18));
 
-        Comite cp2 = comite(p2, "PILOTAGE", "Comité de pilotage du programme 2", d(1, 15), "Aminata Diop, Directrice générale", "Direction générale");
+        Comite cp2 = comite(p2, "PILOTAGE", "Comité de pilotage du programme 2", d(1, 15), "Aminata Diop, coordonnatrice des programmes", "Secrétariat général");
         tenue(cp2, d(6, 30), 6, Set.of("RELEVE_DECISIONS"));      // relevé de décisions jamais déposé
         planifiee(cp2, d(12, 19));
 
-        Comite cpr12 = comite(a12, "PROJET", "Comité projet « Infrastructures numériques »", d(1, 10), "Moussa Ndiaye, chef de programme", "Khady Fall");
+        Comite cpr12 = comite(a12, "PROJET", "Comité projet « Infrastructures numériques »", d(1, 10), "Moussa Ndiaye, responsable de programme", "Khady Fall");
         tenue(cpr12, d(3, 20), 4, Set.of());
         tenue(cpr12, d(6, 18), 3, Set.of());
         tenue(cpr12, d(9, 24), 36, Set.of());                    // compte rendu déposé hors délai (10 jours)
         planifiee(cpr12, d(12, 17));
 
-        Comite cpr11 = comite(a11, "PROJET", "Comité projet « Connectivité »", d(1, 10), "Moussa Ndiaye, chef de programme", "Khady Fall");
+        Comite cpr11 = comite(a11, "PROJET", "Comité projet « Connectivité »", d(1, 10), "Moussa Ndiaye, responsable de programme", "Khady Fall");
         tenue(cpr11, d(3, 25), 5, Set.of());
         statut(cpr11, d(6, 20), "REPORTEE", "Report faute de quorum");
         tenue(cpr11, d(9, 26), 2, Set.of());
@@ -92,26 +92,26 @@ public class DemoGouvernance {
 
         // ---------------------------------------------------------------- livrables
         // 1.2.1 : 55 % validés → 275 M payables sur 500 M (260 M déjà payés à fin T3)
-        livrable(x121, "L1", "Étude de faisabilité et avant-projet détaillé", "ETUDE", 10, d(3, 31), Livrable.VALIDE, d(3, 25), "resp.activite", "resp.action");
-        livrable(x121, "L2", "Plan de déploiement des 12 sites approuvé", "RAPPORT", 10, d(6, 30), Livrable.VALIDE, d(6, 20), "resp.activite", "resp.action");
-        livrable(x121, "L3", "PV de réception du lot 1 (sites 1 à 4)", "OUVRAGE", 35, d(9, 30), Livrable.VALIDE, d(10, 5), "resp.activite", "resp.action");
-        livrable(x121, "L4", "PV de réception du lot 2 (sites 5 à 8)", "OUVRAGE", 30, d(12, 15), Livrable.SOUMIS, d(11, 20), "resp.activite", null);
+        livrable(x121, "L1", "Étude de faisabilité et avant-projet détaillé", "ETUDE", 10, d(3, 31), Livrable.VALIDE, d(3, 25), "ractivite", "raction");
+        livrable(x121, "L2", "Plan de déploiement des 12 sites approuvé", "RAPPORT", 10, d(6, 30), Livrable.VALIDE, d(6, 20), "ractivite", "raction");
+        livrable(x121, "L3", "PV de réception du lot 1 (sites 1 à 4)", "OUVRAGE", 35, d(9, 30), Livrable.VALIDE, d(10, 5), "ractivite", "raction");
+        livrable(x121, "L4", "PV de réception du lot 2 (sites 5 à 8)", "OUVRAGE", 30, d(12, 15), Livrable.SOUMIS, d(11, 20), "ractivite", null);
         livrable(x121, "L5", "PV de réception du lot 3 et rapport final", "OUVRAGE", 15, LocalDate.of(an + 1, 6, 30), Livrable.PREVU, null, null, null);
         // 1.2.2
-        livrable(x122, "L1", "Étude de site et avant-projet sommaire", "ETUDE", 20, d(4, 30), Livrable.VALIDE, d(4, 28), "resp.activite", "resp.action");
-        livrable(x122, "L2", "Dossier d'appel d'offres", "RAPPORT", 20, d(7, 31), Livrable.VALIDE, d(8, 6), "resp.activite", "resp.action");
+        livrable(x122, "L1", "Étude de site et avant-projet sommaire", "ETUDE", 20, d(4, 30), Livrable.VALIDE, d(4, 28), "ractivite", "raction");
+        livrable(x122, "L2", "Dossier d'appel d'offres", "RAPPORT", 20, d(7, 31), Livrable.VALIDE, d(8, 6), "ractivite", "raction");
         livrable(x122, "L3", "Réception du génie civil de la salle", "OUVRAGE", 40, LocalDate.of(an + 1, 3, 31), Livrable.PREVU, null, null, null);
         livrable(x122, "L4", "Mise en service et transfert d'exploitation", "OUVRAGE", 20, LocalDate.of(an + 1, 9, 30), Livrable.PREVU, null, null, null);
         // 1.1.1 : le tronçon 1 attend sa validation
-        livrable(x111, "L1", "Avant-projet détaillé du réseau régional", "ETUDE", 20, d(5, 31), Livrable.VALIDE, d(5, 30), "resp.activite", "resp.action");
-        livrable(x111, "L2", "PV de réception du tronçon 1", "OUVRAGE", 40, d(10, 31), Livrable.SOUMIS, d(10, 28), "resp.activite", null);
+        livrable(x111, "L1", "Avant-projet détaillé du réseau régional", "ETUDE", 20, d(5, 31), Livrable.VALIDE, d(5, 30), "ractivite", "raction");
+        livrable(x111, "L2", "PV de réception du tronçon 1", "OUVRAGE", 40, d(10, 31), Livrable.SOUMIS, d(10, 28), "ractivite", null);
         livrable(x111, "L3", "PV de réception du tronçon 2", "OUVRAGE", 40, LocalDate.of(an + 1, 6, 30), Livrable.PREVU, null, null, null);
         // 1.4.1 : plan de formation en retard → paiements plafonnés à zéro
         livrable(x141, "L1", "Plan de formation validé", "RAPPORT", 30, d(5, 31), Livrable.PREVU, null, null, null);
         livrable(x141, "L2", "Rapport de la première session", "FORMATION", 70, d(12, 31), Livrable.PREVU, null, null, null);
         // Niveaux supérieurs
-        livrable(a12, "L1", "Schéma directeur des infrastructures numériques", "ETUDE", 100, d(6, 30), Livrable.VALIDE, d(6, 26), "resp.action", "chef.programme");
-        livrable(p1, "L1", "Rapport semestriel de performance (S1)", "RAPPORT", 50, d(7, 31), Livrable.VALIDE, d(7, 29), "chef.programme", "decideur");
+        livrable(a12, "L1", "Schéma directeur des infrastructures numériques", "ETUDE", 100, d(6, 30), Livrable.VALIDE, d(6, 26), "raction", "rprog");
+        livrable(p1, "L1", "Rapport semestriel de performance (S1)", "RAPPORT", 50, d(7, 31), Livrable.VALIDE, d(7, 29), "rprog", "cprog");
         livrable(p1, "L2", "Rapport annuel de performance", "RAPPORT", 50, LocalDate.of(an + 1, 2, 28), Livrable.PREVU, null, null, null);
         // Programme 2 : la stratégie est échue et non validée → paiements suspendus sur tout le programme
         livrable(p2, "L1", "Stratégie nationale des données adoptée", "RAPPORT", 100, d(9, 30), Livrable.PREVU, null, null, null);

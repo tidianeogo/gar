@@ -65,11 +65,11 @@ export class ShellComponent {
         { route: '/alertes', libelle: 'Alertes' },
         { route: '/gouvernance', libelle: 'Gouvernance et livrables' },
       ];
-      if (s.aRole('CONTROLEUR_SE', 'DECIDEUR', 'CHEF_PROGRAMME', 'RESP_ACTION')) pilotage.push({ route: '/correlation', libelle: 'Corrélation APP / TCB' });
+      if (s.aRole('CG', 'CPROG', 'RPROG', 'RACTION')) pilotage.push({ route: '/correlation', libelle: 'Corrélation APP / TCB' });
       g.push({ num: '01', titre: 'Pilotage', liens: pilotage });
       const saisie: Lien[] = [];
       if (s.aRole('AGENT_PHYSIQUE', 'AGENT_FINANCIER')) saisie.push({ route: '/saisies', libelle: 'Mes saisies' });
-      if (s.aRole('RESP_ACTIVITE', 'RESP_ACTION', 'CHEF_PROGRAMME', 'DECIDEUR')) saisie.push({ route: '/validations', libelle: 'À valider' });
+      if (s.aRole('RACTIVITE', 'RACTION', 'RPROG', 'CPROG')) saisie.push({ route: '/validations', libelle: 'À valider' });
       if (saisie.length) g.push({ num: '02', titre: 'Saisie et validation', liens: saisie });
     }
     const admin: Lien[] = [];

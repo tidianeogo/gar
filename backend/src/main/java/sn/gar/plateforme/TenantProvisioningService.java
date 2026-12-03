@@ -148,8 +148,8 @@ public class TenantProvisioningService {
 
     private void creerIncompatibilites() {
         incompat(RoleMetier.AGENT_PHYSIQUE, RoleMetier.AGENT_FINANCIER, "Les deux mesures doivent être saisies par deux agents indépendants");
-        incompat(RoleMetier.AGENT_PHYSIQUE, RoleMetier.RESP_ACTIVITE, "Saisie et validation sur le même nœud");
-        incompat(RoleMetier.AGENT_FINANCIER, RoleMetier.RESP_ACTIVITE, "Saisie et validation sur le même nœud");
+        incompat(RoleMetier.AGENT_PHYSIQUE, RoleMetier.RACTIVITE, "Saisie et validation sur le même nœud");
+        incompat(RoleMetier.AGENT_FINANCIER, RoleMetier.RACTIVITE, "Saisie et validation sur le même nœud");
     }
 
     private void incompat(RoleMetier a, RoleMetier b, String motif) {
