@@ -194,6 +194,7 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* ---------------------------------------------------------------- GAR : cadre de performance */
 .pastille.VERT { background: var(--ok-fond); color: var(--ok); }
 .pastille.ROUGE { background: var(--critique-fond); color: var(--critique); }
+.pastille.ORANGE { background: var(--vigilance-fond); color: var(--vigilance); }
 .pastille.OBSOLETE { background: var(--neutre-fond); color: var(--encre-4); }
 .arbre-perf { list-style: none; margin: 0; padding: 0; }
 .arbre-perf ul { list-style: none; margin: 0 0 0 22px; padding: 0 0 0 14px; border-left: 1px solid var(--filet); }

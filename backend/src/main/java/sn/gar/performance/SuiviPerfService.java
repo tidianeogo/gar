@@ -43,7 +43,7 @@ import static sn.gar.performance.WorkflowSaisiePerf.SUIVI;
 public class SuiviPerfService {
     private static final MathContext MC = MathContext.DECIMAL64;
     private static final BigDecimal CENT = BigDecimal.valueOf(100);
-    public static final String VERT = "VERT", ROUGE = "ROUGE";
+    public static final String VERT = "VERT", ORANGE = "ORANGE", ROUGE = "ROUGE";
 
     private final VersionSuiviRepository versions;
     private final SuiviIndicateurRepository suivis;
@@ -162,7 +162,7 @@ public class SuiviPerfService {
     // ================================================================ lecture (E-04)
 
     public record Trimestre(int trimestre, BigDecimal prevu, BigDecimal realise, boolean prevuModifiable, boolean realiseModifiable,
-                            boolean fige, BigDecimal ciblePeriode, Boolean atteint) {}
+                            boolean fige, BigDecimal ciblePeriode, Boolean atteint, BigDecimal tauxEfficacite) {}
     public record IndicateurSuivi(UUID id, String code, String libelle, String resultatAttendu, String format, String unite,
                                   String sensSouhaite, String periodiciteMesure, BigDecimal poids, BigDecimal reference,
                                   BigDecimal objectifPap, List<Trimestre> trimestres, String commentaireEcart,
@@ -170,8 +170,13 @@ public class SuiviPerfService {
     public record Budget(int trimestre, BigDecimal prevuAe, BigDecimal prevuCp, boolean prevuModifiable,
                          ExecutionBudgetaire.Execution execution) {}
     public record Axe(String statut, String explication) {}
-    public record Appreciation(int trimestre, Axe efficacite, Axe efficience, Axe coherence, BigDecimal tauxAtteinte,
-                               BigDecimal rythmeRealisation, String sourceRythme, BigDecimal rythmeConsommation) {}
+    /**
+     * Appréciation de l'action à la fin du trimestre (ratios UEMOA) : tauxEfficacite = Teff (%), tauxFinancier = Tfin (%) sur la
+     * base retenue (AE ou CP), indiceEfficience = Teff / Tfin, ecartCoherence = Δ = Teff − Tfin (points).
+     */
+    public record Appreciation(int trimestre, Axe efficacite, Axe efficience, Axe coherence, BigDecimal tauxEfficacite,
+                               String baseFinanciere, BigDecimal tauxFinancier, BigDecimal tauxFinancierAe, BigDecimal tauxFinancierCp,
+                               BigDecimal indiceEfficience, BigDecimal ecartCoherence) {}
     public record ActionSuivi(UUID id, String code, String libelle, List<IndicateurSuivi> indicateurs,
                               sn.gar.credits.Credits credits, List<Budget> budget, Appreciation appreciation,
                               CmrService.EtatVue etat, boolean peutSaisir, boolean peutValider, boolean peutRetourner) {}
@@ -236,7 +241,8 @@ public class SuiviPerfService {
                 BigDecimal cp = ciblePeriode(prevu, pap, t);
                 ts.add(new Trimestre(t, prevu, real, peutSaisir && mesurable && t > k,
                         peutSaisir && mesurable && k >= 1 && t == k, k >= 1 && t < k,
-                        cp, mesurable && real != null && cp != null ? atteint(i, real, cp) : null));
+                        cp, mesurable && real != null && cp != null ? atteint(i, real, cp) : null,
+                        mesurable && real != null && cp != null ? tauxEfficacite(i, ref, cp, real) : null));
             }
             SuiviIndicateur cour = k >= 1 ? m.get(k) : null;
             Trimestre tk = k >= 1 ? ts.get(k - 1) : null;
@@ -293,69 +299,111 @@ public class SuiviPerfService {
         return p.max(BigDecimal.ZERO).min(new BigDecimal("1.5")).setScale(4, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Taux d'efficacité Teff d'un indicateur (%) : réalisé cumulé / cible de la période (sens croissant), cible / réalisé
+     * (sens décroissant), ou taux de progression (réalisé − V0) / (cible − V0) si la valeur de référence V0 est non nulle.
+     * Une date vaut 100 si l'échéance est tenue, 0 sinon. Un taux négatif (recul depuis V0) est ramené à 0.
+     */
+    static BigDecimal tauxEfficacite(Indicateur i, BigDecimal v0, BigDecimal cible, BigDecimal realise) {
+        if (cible == null || realise == null) return null;
+        if ("DATE".equals(i.getFormat())) return realise.compareTo(cible) <= 0 ? CENT : BigDecimal.ZERO;
+        boolean baisse = "BAISSE".equals(i.getSensSouhaite());
+        BigDecimal t;
+        if (v0 != null && v0.signum() != 0 && cible.compareTo(v0) != 0) {
+            t = realise.subtract(v0).divide(cible.subtract(v0), MC);
+        } else if (baisse) {
+            if (realise.signum() == 0) return CENT;   // délai, taux d'abandon… ramené à zéro : cible tenue
+            t = cible.divide(realise, MC);
+        } else {
+            if (cible.signum() == 0) return realise.signum() >= 0 ? CENT : BigDecimal.ZERO;
+            t = realise.divide(cible, MC);
+        }
+        return t.multiply(CENT).max(BigDecimal.ZERO).setScale(1, RoundingMode.HALF_UP);
+    }
+
     Appreciation apprecier(List<IndicateurSuivi> inds, int k, sn.gar.credits.Credits cr, Budget bk,
                            ExecutionBudgetaire.Execution ex) {
-        // Efficacité
-        BigDecimal pAtteint = BigDecimal.ZERO, pEvalue = BigDecimal.ZERO, pProg = BigDecimal.ZERO, sProg = BigDecimal.ZERO;
-        int nAtteint = 0, nEvalue = 0;
+        // 1. Efficacité : Teff de l'action = moyenne des Teff de ses indicateurs, pondérée par leur poids.
+        BigDecimal pTotal = BigDecimal.ZERO, sTeff = BigDecimal.ZERO;
+        int n = 0;
         for (IndicateurSuivi i : inds) {
             Trimestre t = dernierMesure(i, k);
-            if (t != null && t.atteint() != null) {
-                nEvalue++;
-                pEvalue = pEvalue.add(i.poids());
-                if (t.atteint()) { nAtteint++; pAtteint = pAtteint.add(i.poids()); }
-            }
-            if (i.progression() != null) {
-                pProg = pProg.add(i.poids());
-                sProg = sProg.add(i.poids().multiply(i.progression(), MC));
-            }
+            if (t == null || t.tauxEfficacite() == null) continue;
+            n++;
+            pTotal = pTotal.add(i.poids());
+            sTeff = sTeff.add(i.poids().multiply(t.tauxEfficacite(), MC));
         }
+        BigDecimal teff = pTotal.signum() == 0 ? null : sTeff.divide(pTotal, MC).setScale(1, RoundingMode.HALF_UP);
         BigDecimal seuil = parametres.nombre(ParametresParDefaut.SEUIL_EFFICACITE);
-        BigDecimal taux = pEvalue.signum() == 0 ? null : pAtteint.multiply(CENT).divide(pEvalue, MC).setScale(1, RoundingMode.HALF_UP);
-        Axe efficacite = taux == null ? new Axe(null, "Aucun indicateur mesuré avec une cible pour la période")
-                : new Axe(taux.compareTo(seuil) >= 0 ? VERT : ROUGE,
-                nAtteint + " indicateur(s) sur " + nEvalue + " atteignent leur cible (" + taux.toPlainString() + " % pondéré ; seuil " + seuil.toPlainString() + " %)");
+        BigDecimal partiel = parametres.nombre(ParametresParDefaut.SEUIL_EFFICACITE_PARTIELLE);
+        Axe efficacite;
+        if (teff == null) efficacite = new Axe(null, "Aucun indicateur mesuré avec une cible pour la période");
+        else {
+            String detail = "Teff = " + pct(teff) + " (" + n + " indicateur(s) pondéré(s))";
+            efficacite = teff.compareTo(seuil) >= 0 ? new Axe(VERT, "Résultat efficace : " + detail + " ≥ " + pct(seuil))
+                    : teff.compareTo(partiel) >= 0 ? new Axe(ORANGE, "Résultat partiellement efficace, à surveiller : " + detail + " entre " + pct(partiel) + " et " + pct(seuil))
+                    : new Axe(ROUGE, "Résultat non efficace : " + detail + " < " + pct(partiel));
+        }
 
-        // Rythmes
-        String source;
-        BigDecimal rythmeReal;
-        if (pProg.signum() > 0) { rythmeReal = sProg.divide(pProg, MC); source = "INDICATEURS"; }
-        else if (ex != null && ex.app() != null) { rythmeReal = ex.app().divide(CENT, MC); source = "APP"; }
-        else { rythmeReal = null; source = null; }
-        BigDecimal consomme = ex == null || !ex.disponible() ? null : ex.consomme();
-        BigDecimal rythmeConso = consomme == null || cr.cpOuverts().signum() == 0 ? null : consomme.divide(cr.cpOuverts(), MC);
+        // 2. Taux d'exécution financière : crédits consommés / crédits de référence (AE et CP).
+        boolean disponible = ex != null && ex.disponible();
+        boolean surPrevision = "PREVISION_PERIODE".equals(parametres.texte(ParametresParDefaut.REFERENCE_TFIN));
+        BigDecimal tfinAe = !disponible ? null : taux(ex.aeEngagees(), reference(surPrevision, bk.prevuAe(), cr.aeOuverts(), k));
+        BigDecimal tfinCp = !disponible ? null : taux(ex.consomme(), reference(surPrevision, bk.prevuCp(), cr.cpOuverts(), k));
+        String base = parametres.texte(ParametresParDefaut.BASE_FINANCIERE);
+        BigDecimal tfin = "AE".equals(base) ? tfinAe : tfinCp;
+        String refLib = (surPrevision ? base + " budgétisés pour la période" : base + " ouverts");
 
-        // Efficience
-        BigDecimal prevuCp = bk.prevuCp() != null ? bk.prevuCp()
-                : cr.cpOuverts().multiply(BigDecimal.valueOf(k)).divide(BigDecimal.valueOf(4), MC);
+        // 3. Efficience : indice Teff / Tfin.
+        BigDecimal seuilEff = parametres.nombre(ParametresParDefaut.SEUIL_EFFICIENCE);
+        BigDecimal indice = null;
         Axe efficience;
-        if (efficacite.statut() == null || consomme == null) efficience = new Axe(null, "Efficacité ou exécution non disponible");
+        if (teff == null || tfin == null) efficience = new Axe(null, "Efficacité ou exécution financière non disponible");
+        else if (tfin.signum() == 0) efficience = teff.signum() > 0
+                ? new Axe(VERT, "Résultat obtenu sans consommation de crédits (Tfin = 0 %)")
+                : new Axe(null, "Ni résultat ni consommation de crédits");
         else {
-            boolean sousBudget = consomme.compareTo(prevuCp) <= 0;
-            efficience = new Axe(VERT.equals(efficacite.statut()) && sousBudget ? VERT : ROUGE,
-                    (VERT.equals(efficacite.statut()) ? "Résultat atteint" : "Résultat non atteint") + " avec "
-                            + (sousBudget ? "une consommation inférieure ou égale" : "une consommation supérieure")
-                            + " au prévisionnel CP de la période");
+            indice = teff.divide(tfin, MC).setScale(2, RoundingMode.HALF_UP);
+            efficience = indice.compareTo(seuilEff) >= 0
+                    ? new Axe(VERT, "Résultat efficient : Teff / Tfin = " + pct(teff) + " / " + pct(tfin) + " = " + indice.toPlainString() + " ≥ " + seuilEff.toPlainString())
+                    : new Axe(ROUGE, "Résultat non efficient : Teff / Tfin = " + pct(teff) + " / " + pct(tfin) + " = " + indice.toPlainString()
+                    + " < " + seuilEff.toPlainString() + " (budget consommé plus vite que les résultats)");
         }
 
-        // Cohérence
-        BigDecimal bas = parametres.nombre(ParametresParDefaut.COHERENCE_BASSE), haut = parametres.nombre(ParametresParDefaut.COHERENCE_HAUTE);
+        // 4. Cohérence : écart Δ = Teff − Tfin.
+        BigDecimal tol = parametres.nombre(ParametresParDefaut.COHERENCE_TOLERANCE), alerte = parametres.nombre(ParametresParDefaut.COHERENCE_ALERTE);
+        BigDecimal delta = teff == null || tfin == null ? null : teff.subtract(tfin).setScale(1, RoundingMode.HALF_UP);
         Axe coherence;
-        if (rythmeReal == null || rythmeConso == null) coherence = new Axe(null, "Rythme de réalisation ou de consommation non disponible");
-        else if (rythmeConso.signum() == 0) coherence = rythmeReal.signum() == 0
-                ? new Axe(VERT, "Ni consommation ni réalisation sur la période")
-                : new Axe(ROUGE, "Réalisation sans consommation de crédits : sous-consommation malgré un résultat");
+        if (delta == null) coherence = new Axe(null, "Efficacité ou exécution financière non disponible");
         else {
-            BigDecimal ratio = rythmeReal.divide(rythmeConso, MC).setScale(2, RoundingMode.HALF_UP);
-            String sens = ratio.compareTo(bas) < 0 ? "sur-consommation au regard du résultat"
-                    : ratio.compareTo(haut) > 0 ? "sous-consommation au regard du résultat" : "rythmes proportionnés";
-            coherence = new Axe(ratio.compareTo(bas) >= 0 && ratio.compareTo(haut) <= 0 ? VERT : ROUGE,
-                    "Réalisation / consommation = " + ratio.toPlainString() + " (bornes " + bas.toPlainString() + " – " + haut.toPlainString() + ") : " + sens);
+            String d = "Δ = Teff − Tfin = " + (delta.signum() > 0 ? "+" : "") + delta.toPlainString() + " points";
+            if (delta.abs().compareTo(tol) <= 0)
+                coherence = new Axe(VERT, "Exécution cohérente : " + d + " (tolérance ±" + tol.toPlainString() + ")");
+            else if (delta.compareTo(alerte.negate()) < 0)
+                coherence = new Axe(ROUGE, "Sur-consommation sans résultat, alerte critique : " + d
+                        + " (dérive des coûts, avances sans livrables ou mauvaise imputation)");
+            else if (delta.compareTo(alerte) > 0)
+                coherence = new Axe(ORANGE, "Sous-consommation avec bon résultat, alerte de sincérité / trésorerie : " + d
+                        + " (cible sous-estimée, paiements en instance, décalage AE/CP ou financement hors budget)");
+            else
+                coherence = new Axe(ORANGE, "Écart à surveiller : " + d + " (au-delà de la tolérance ±" + tol.toPlainString()
+                        + ", en deçà du seuil d'alerte ±" + alerte.toPlainString() + ")");
         }
-        return new Appreciation(k, efficacite, efficience, coherence, taux,
-                rythmeReal == null ? null : rythmeReal.multiply(CENT).setScale(1, RoundingMode.HALF_UP), source,
-                rythmeConso == null ? null : rythmeConso.multiply(CENT).setScale(1, RoundingMode.HALF_UP));
+        return new Appreciation(k, efficacite, efficience, coherence, teff, base + " · " + refLib, tfin, tfinAe, tfinCp, indice, delta);
     }
+
+    /** Crédits de référence de Tfin : budgétisés pour la période (prévisionnel cumulé, à défaut ouverts au prorata) ou ouverts. */
+    private static BigDecimal reference(boolean surPrevision, BigDecimal prevu, BigDecimal ouverts, int k) {
+        if (!surPrevision) return ouverts;
+        return prevu != null ? prevu : ouverts.multiply(BigDecimal.valueOf(k)).divide(BigDecimal.valueOf(4), MC);
+    }
+
+    private static BigDecimal taux(BigDecimal consomme, BigDecimal reference) {
+        if (consomme == null || reference == null || reference.signum() == 0) return null;
+        return consomme.multiply(CENT).divide(reference, MC).setScale(1, RoundingMode.HALF_UP);
+    }
+
+    private static String pct(BigDecimal v) { return v.stripTrailingZeros().toPlainString() + " %"; }
 
     /** Dernier trimestre mesurable jusqu'à k (un indicateur semestriel n'est apprécié qu'aux trimestres pairs, PERF-11). */
     private static Trimestre dernierMesure(IndicateurSuivi i, int k) {

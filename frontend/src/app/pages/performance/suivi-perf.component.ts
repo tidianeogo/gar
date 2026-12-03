@@ -49,13 +49,15 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
 
         @if (a.appreciation; as ap) {
           <div class="section">
-            <h3>Appréciation de la performance · T{{ ap.trimestre }} <span class="petit discret">(triangle de la mesure de performance, formules à valider PO-PERF-03)</span></h3>
+            <h3>Appréciation de la performance · T{{ ap.trimestre }} <span class="petit discret">(ratios UEMOA croisant le CMR et les crédits)</span></h3>
             <div class="triangle">
               <div><div class="axe">Efficacité</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.efficacite }"></ng-container></div>
               <div><div class="axe">Efficience</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.efficience }"></ng-container></div>
               <div><div class="axe">Cohérence</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.coherence }"></ng-container></div>
             </div>
-            <p class="petit discret" style="margin-top:6px">Rythme de réalisation {{ ap.rythmeRealisation | pct }} ({{ ap.sourceRythme | libelle }}) · rythme de consommation des crédits {{ ap.rythmeConsommation | pct }}</p>
+            <p class="petit discret" style="margin-top:6px">Teff {{ ap.tauxEfficacite | pct }} · Tfin {{ ap.tauxFinancier | pct }} ({{ ap.baseFinanciere }} ;
+              AE {{ ap.tauxFinancierAe | pct }}, CP {{ ap.tauxFinancierCp | pct }}) · indice d'efficience {{ ap.indiceEfficience ?? '–' }}
+              · écart de cohérence Δ {{ ap.ecartCoherence ?? '–' }} points</p>
           </div>
         }
 
@@ -74,7 +76,7 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
                   <td class="num" [class.fige]="t.fige">
                     @if (t.realiseModifiable) { <input class="saisie-num" type="number" [(ngModel)]="saisie[i.id + ':' + t.trimestre].realise" title="Réalisé cumulé"> <br> }
                     @else if (t.realise != null) {
-                      <span class="pastille" [class]="t.atteint === true ? 'VERT' : t.atteint === false ? 'ROUGE' : ''" title="Réalisé cumulé">{{ t.realise }}</span><br>
+                      <span class="pastille" [class]="couleurTeff(t.tauxEfficacite)" [title]="'Réalisé cumulé · Teff ' + (t.tauxEfficacite | pct)">{{ t.realise }}</span><br>
                     }
                     @if (t.prevuModifiable) { <input class="saisie-num" type="number" [(ngModel)]="saisie[i.id + ':' + t.trimestre].prevu" title="Prévisionnel cumulé"> }
                     @else { <small class="discret" title="Prévisionnel cumulé">prév. {{ t.prevu ?? '–' }}</small> }
@@ -131,6 +133,9 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
   </ng-template>`
 })
 export class SuiviPerfComponent {
+  /** Teff d'un indicateur : vert à partir de 100 %, orange entre 80 et 100 %, rouge en dessous (seuils par défaut). */
+  couleurTeff(t: number | null) { return t == null ? '' : t >= 100 ? 'VERT' : t >= 80 ? 'ORANGE' : 'ROUGE'; }
+
   private api = inject(ApiService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);

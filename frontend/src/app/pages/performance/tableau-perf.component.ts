@@ -77,8 +77,8 @@ const LIBELLES_REF: Record<string, string> = {
               } @empty { <tr><td colspan="7" class="discret">Aucun programme dans votre périmètre.</td></tr> }
             </tbody>
           </table>
-          <p class="petit discret">Une action est appréciée lorsque la version de suivi porte des réalisations. Vert si tous les axes de l'action sont au vert ;
-            les formules d'appréciation sont encore à valider (PO-PERF-03).</p>
+          <p class="petit discret">Une action est appréciée lorsque la version de suivi porte des réalisations. Sont comptées les actions au vert sur l'axe :
+            efficacité Teff ≥ 100 %, efficience Teff / Tfin ≥ 1, cohérence |Teff − Tfin| ≤ 10 points (seuils paramétrables).</p>
         </div>
       </div>
     } @else if (!erreur()) { <div class="vide">Chargement…</div> }

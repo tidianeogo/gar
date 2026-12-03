@@ -62,7 +62,7 @@ const LIBELLES: Record<string, string> = {
   LIVRABLE: 'Livrable', RAPPORT: 'Rapport', ETUDE: 'Étude', OUVRAGE: 'Ouvrage / réception', LOGICIEL: 'Logiciel', FORMATION: 'Formation',
   PRORATA: 'Au prorata des poids validés', ECHEANCE: 'Livrables échus seulement',
   // GAR : cadre de performance
-  OBSOLETE: 'Obsolète', VERT: 'Vert', ROUGE: 'Rouge', GENERAL: 'Objectif général', SPECIFIQUE: 'Objectif spécifique',
+  OBSOLETE: 'Obsolète', VERT: 'Vert', ORANGE: 'Orange', ROUGE: 'Rouge', GENERAL: 'Objectif général', SPECIFIQUE: 'Objectif spécifique',
   RESULTAT: 'Résultat attendu', INDICATEUR: 'Indicateur', NOMBRE: 'Nombre', POURCENTAGE: 'Pourcentage', DATE: 'Date',
   HAUSSE: 'À la hausse', BAISSE: 'À la baisse', TRIMESTRIELLE: 'Trimestrielle', SEMESTRIELLE: 'Semestrielle',
   CADRE_STRATEGIQUE: 'Cadre stratégique (DPBEP)', VERSION_INITIALE: 'Version initiale', VERSION_ACTUALISEE: 'Version actualisée',

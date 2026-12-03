@@ -28,8 +28,12 @@ public final class ParametresParDefaut {
     public static final String AVANCE_DEMARRAGE = "avance_demarrage_pct";
     public static final String SEUIL_REGULARITE = "seuil_regularite_comites";
     public static final String SEUIL_EFFICACITE = "perf_seuil_efficacite";
-    public static final String COHERENCE_BASSE = "perf_coherence_borne_basse";
-    public static final String COHERENCE_HAUTE = "perf_coherence_borne_haute";
+    public static final String SEUIL_EFFICACITE_PARTIELLE = "perf_seuil_efficacite_partielle";
+    public static final String SEUIL_EFFICIENCE = "perf_seuil_efficience";
+    public static final String BASE_FINANCIERE = "perf_base_financiere";
+    public static final String REFERENCE_TFIN = "perf_reference_tfin";
+    public static final String COHERENCE_TOLERANCE = "perf_coherence_tolerance";
+    public static final String COHERENCE_ALERTE = "perf_coherence_alerte";
 
     public static final Map<String, Definition> CATALOGUE = new LinkedHashMap<>();
 
@@ -77,14 +81,30 @@ public final class ParametresParDefaut {
 
     static {
         add(new Definition(SEUIL_EFFICACITE, "Appréciation : seuil d'efficacité (%)",
-                "Part pondérée des indicateurs de l'action qui atteignent leur cible de la période au-delà de laquelle l'action est jugée efficace (vert). Formule proposée, PO-PERF-03.",
-                "NOMBRE", "100", null, true));
-        add(new Definition(COHERENCE_BASSE, "Appréciation : borne basse de cohérence",
-                "Rapport rythme de réalisation / rythme de consommation des crédits en dessous duquel l'exécution est jugée incohérente (sur-consommation sans résultat). PO-PERF-03.",
-                "NOMBRE", "0.85", null, true));
-        add(new Definition(COHERENCE_HAUTE, "Appréciation : borne haute de cohérence",
-                "Rapport au-dessus duquel l'exécution est jugée incohérente (sous-consommation malgré un bon résultat). PO-PERF-03.",
-                "NOMBRE", "1.15", null, true));
+                "Taux d'efficacité Teff de l'action (moyenne pondérée des Teff de ses indicateurs) à partir duquel le résultat est efficace (vert). "
+                        + "Teff d'un indicateur = réalisé cumulé / cible de la période × 100 (sens croissant), cible / réalisé × 100 (sens décroissant), "
+                        + "ou (réalisé − V0) / (cible − V0) × 100 si la valeur de référence V0 est non nulle.",
+                "NOMBRE", "100", null, false));
+        add(new Definition(SEUIL_EFFICACITE_PARTIELLE, "Appréciation : seuil d'efficacité partielle (%)",
+                "Entre ce seuil et le seuil d'efficacité, le résultat est partiellement efficace (orange, à surveiller) ; en dessous, non efficace (rouge).",
+                "NOMBRE", "80", null, false));
+        add(new Definition(BASE_FINANCIERE, "Appréciation : crédits du taux d'exécution financière",
+                "Tfin = crédits consommés / crédits de référence × 100, en CP (décaissements, consommé selon « def_consomme ») ou en AE (engagements). Les deux taux restent affichés.",
+                "CHOIX", "\"CP\"", "CP,AE", false));
+        add(new Definition(REFERENCE_TFIN, "Appréciation : dénominateur du taux d'exécution financière",
+                "PREVISION_PERIODE : crédits budgétisés pour la période (prévisionnel cumulé du trimestre, à défaut crédits ouverts au prorata), "
+                        + "comparables à la cible de la période utilisée pour Teff. CREDITS_OUVERTS : crédits ouverts de l'exercice.",
+                "CHOIX", "\"PREVISION_PERIODE\"", "PREVISION_PERIODE,CREDITS_OUVERTS", true));
+        add(new Definition(SEUIL_EFFICIENCE, "Appréciation : seuil de l'indice d'efficience",
+                "Indice d'efficience = Teff / Tfin. Au-dessus ou égal : résultat efficient (vert) ; en dessous : non efficient (rouge, budget consommé plus vite que les résultats).",
+                "NOMBRE", "1", null, false));
+        add(new Definition(COHERENCE_TOLERANCE, "Appréciation : tolérance de cohérence (points)",
+                "Écart Δ = Teff − Tfin. |Δ| inférieur ou égal : exécution cohérente (vert).",
+                "NOMBRE", "10", null, false));
+        add(new Definition(COHERENCE_ALERTE, "Appréciation : seuil d'alerte de cohérence (points)",
+                "Δ < −seuil : sur-consommation sans résultat, alerte critique (rouge). Δ > +seuil : sous-consommation avec bon résultat, alerte de sincérité / trésorerie (orange). "
+                        + "Entre la tolérance et ce seuil : écart à surveiller (orange).",
+                "NOMBRE", "15", null, false));
     }
 
     private static void add(Definition d) { CATALOGUE.put(d.cle(), d); }

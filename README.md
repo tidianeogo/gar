@@ -117,6 +117,17 @@ performance n'en garde aucune copie : il les relit à chaque affichage via l'int
 au niveau du programme. Dans le CMR, ils s'affichent au-dessus des cibles, alignés sur les exercices N à N+3, en saisie
 comme en consultation. Dans le suivi, les contrôles PERF-02 et PERF-03 portent séparément sur les AE et les CP.
 
+## Appréciation de la performance (ratios UEMOA)
+
+Paramétrable dans **Paramétrage › Règles de calcul** :
+
+| Axe | Formule | Appréciation |
+|---|---|---|
+| Efficacité | Teff d'un indicateur = réalisé cumulé / cible de la période × 100 (croissant), cible / réalisé × 100 (décroissant), (réalisé − V0) / (cible − V0) × 100 si V0 non nulle ; Teff de l'action = moyenne pondérée par le poids des indicateurs | ≥ 100 % efficace · 80 à 100 % partiellement efficace · < 80 % non efficace |
+| Taux financier | Tfin = crédits consommés / crédits de référence × 100, en CP (base par défaut) et en AE | — |
+| Efficience | Indice = Teff / Tfin | ≥ 1 efficient · < 1 non efficient |
+| Cohérence | Δ = Teff − Tfin (points) | \|Δ\| ≤ 10 cohérent · Δ < −15 sur-consommation sans résultat (alerte critique) · Δ > +15 sous-consommation avec bon résultat (alerte de sincérité / trésorerie) · entre 10 et 15 à surveiller |
+
 ## Choix par défaut à valider
 
 Ces options sont actives par défaut, modifiables dans **Paramétrage › Règles de calcul**, et signalées par le badge
@@ -133,9 +144,7 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 | Saisie mobile hors ligne | prévue, pas encore livrée dans le socle |
 | Isolement des organisations | mutualisé (base dédiée et instance dédiée enregistrées, pas encore servies) |
 | Realms Keycloak | un realm par organisation |
-| Seuil d'efficacité (taux d'atteinte pondéré) | 100 % (PO-PERF-03, formule à valider) |
-| Cohérence (rythme de réalisation / rythme de consommation) | entre 0,85 et 1,15 (PO-PERF-03) |
-| Efficience | efficace et CP consommés ≤ CP prévus de la période (PO-PERF-03) |
+| Dénominateur du taux d'exécution financière Tfin | crédits budgétisés pour la période (prévisionnel cumulé du trimestre) ; option : crédits ouverts de l'exercice |
 
 ## Prochaines étapes proposées
 

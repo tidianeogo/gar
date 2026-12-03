@@ -177,9 +177,15 @@ class PerformanceIntegrationTest {
         JsonNode ok = send(post("/api/performance/suivi/actions/" + a11 + "/valider"), qui("rprog"), Map.of(), 200);
         assertThat(ok.get("etat").get("etat").asText()).isEqualTo("VALIDE");
         JsonNode app = ok.get("appreciation");
-        assertThat(app.get("efficacite").get("statut").asText()).isEqualTo("ROUGE");   // 1 indicateur sur 2 atteint
-        assertThat(app.get("tauxAtteinte").decimalValue()).isEqualByComparingTo("33.3");
-        assertThat(app.get("sourceRythme").asText()).isEqualTo("INDICATEURS");
+        // Teff : IND-1.1-01 progression depuis V0 = (81 − 78) / (82 − 78) = 75 % (poids 2) ;
+        //       IND-1.1-02 sans V0, croissant = 390 / 380 = 102,6 % (poids 1) ; moyenne pondérée 84,2 % : partiellement efficace
+        assertThat(app.get("tauxEfficacite").decimalValue()).isEqualByComparingTo("84.2");
+        assertThat(app.get("efficacite").get("statut").asText()).isEqualTo("ORANGE");
+        // Efficience = Teff / Tfin et cohérence Δ = Teff − Tfin, cohérents entre eux
+        java.math.BigDecimal tfin = app.get("tauxFinancier").decimalValue();
+        assertThat(app.get("indiceEfficience").decimalValue())
+                .isEqualByComparingTo(new java.math.BigDecimal("84.2").divide(tfin, java.math.MathContext.DECIMAL64).setScale(2, java.math.RoundingMode.HALF_UP));
+        assertThat(app.get("ecartCoherence").decimalValue()).isEqualByComparingTo(new java.math.BigDecimal("84.2").subtract(tfin));
         // PERF-11 : indicateur semestriel non saisissable en V3 (action 1.2 soumise : renvoi d'abord)
         send(post("/api/performance/suivi/actions/" + a12 + "/retourner"), qui("cg"), Map.of("motif", "Compléter"), 200);
         String sem = parCode(parCode(get("/api/performance/suivi/programmes/" + idProgramme("1"), qui("raction")).get("actions"), "1.2")
