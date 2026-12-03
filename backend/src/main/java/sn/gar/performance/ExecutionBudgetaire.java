@@ -3,12 +3,11 @@ package sn.gar.performance;
 import org.springframework.stereotype.Component;
 import sn.gar.calcul.Consolidation;
 import sn.gar.calcul.ConsolidationRepository;
+import sn.gar.credits.Credits;
+import sn.gar.credits.SourceCredits;
 import sn.gar.parametrage.Periode;
 import sn.gar.parametrage.PeriodeRepository;
-import sn.gar.resultats.LigneBudget;
-import sn.gar.resultats.LigneBudgetRepository;
 import sn.gar.resultats.Noeud;
-import sn.gar.resultats.NoeudRepository;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -16,8 +15,7 @@ import java.util.*;
 /**
  * Crédits et exécution d'une action, lus et jamais ressaisis (PERF-05, PERF-12) :
  * <ul>
- *   <li>crédits de l'exercice : lignes budgétaires de l'action et de ses activités
- *       (montant initial = crédit LFI, montant révisé = crédits ouverts) ;</li>
+ *   <li>crédits AE / CP de l'exercice : lus à chaque appel dans la {@link SourceCredits} (LFI et ouverts) ;</li>
  *   <li>exécution cumulée depuis le début de l'exercice : consolidations des déclarations de décaissement
  *       validées (engagé = AE engagées, liquidé / payé = CP, consommé selon le paramètre « def_consomme »)
  *       et avancement physique pondéré (APP) de l'action.</li>
@@ -25,40 +23,27 @@ import java.util.*;
  */
 @Component
 public class ExecutionBudgetaire {
-    private final NoeudRepository noeuds;
-    private final LigneBudgetRepository budgets;
+    private final SourceCredits source;
     private final PeriodeRepository periodes;
     private final ConsolidationRepository consolidations;
 
-    public ExecutionBudgetaire(NoeudRepository noeuds, LigneBudgetRepository budgets, PeriodeRepository periodes,
-                               ConsolidationRepository consolidations) {
-        this.noeuds = noeuds;
-        this.budgets = budgets;
+    public ExecutionBudgetaire(SourceCredits source, PeriodeRepository periodes, ConsolidationRepository consolidations) {
+        this.source = source;
         this.periodes = periodes;
         this.consolidations = consolidations;
     }
 
-    public record Credits(int exercice, BigDecimal lfi, BigDecimal ouverts) {}
-
     public record Execution(int trimestre, boolean disponible, BigDecimal aeEngagees, BigDecimal cpLiquides,
                             BigDecimal cpPayes, BigDecimal consomme, BigDecimal app) {}
 
-    /** Crédits de l'action (et de ses activités) pour chacun des exercices demandés. */
-    public Map<Integer, Credits> credits(Noeud action, Collection<Integer> exercices) {
-        Map<Integer, BigDecimal[]> m = new TreeMap<>();
-        for (Integer e : exercices) m.put(e, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-        for (Noeud n : noeuds.findByCheminStartingWithOrderByCheminAsc(action.getChemin())) {
-            for (LigneBudget l : budgets.findByNoeudIdOrderByExerciceAscLibelleAsc(n.getId())) {
-                BigDecimal[] v = m.get(l.getExercice());
-                if (v == null) continue;
-                v[0] = v[0].add(l.getMontantInitial());
-                v[1] = v[1].add(l.getMontantRevise());
-            }
-        }
-        Map<Integer, Credits> res = new TreeMap<>();
-        m.forEach((e, v) -> res.put(e, new Credits(e, v[0], v[1])));
+    /** Crédits AE / CP du nœud (consolidés sur sa descendance) pour chacun des exercices demandés. */
+    public Map<Integer, Credits> credits(Noeud noeud, Collection<Integer> exercices) {
+        Map<Integer, Credits> res = new TreeMap<>(source.credits(noeud, exercices));
+        for (Integer e : exercices) res.putIfAbsent(e, Credits.zero(e));
         return res;
     }
+
+    public String sourceCredits() { return source.libelle(); }
 
     public Credits credits(Noeud action, int exercice) { return credits(action, List.of(exercice)).get(exercice); }
 

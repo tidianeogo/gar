@@ -14,8 +14,14 @@ public class LigneBudget extends EntiteOrganisation {
     private int exercice;
     private String libelle;
     private String sourceFinancement = "Budget propre";
+    /** CP initiaux (LFI). Les colonnes historiques montant_* portent les crédits de paiement. */
     private BigDecimal montantInitial;
+    /** CP ouverts (révisés). */
     private BigDecimal montantRevise;
+    /** AE initiales (LFI). */
+    private BigDecimal aeInitial;
+    /** AE ouvertes (révisées). */
+    private BigDecimal aeRevise;
 
     public UUID getNoeudId() { return noeudId; }
     public void setNoeudId(UUID noeudId) { this.noeudId = noeudId; }
@@ -29,4 +35,8 @@ public class LigneBudget extends EntiteOrganisation {
     public void setMontantInitial(BigDecimal m) { this.montantInitial = m; }
     public BigDecimal getMontantRevise() { return montantRevise; }
     public void setMontantRevise(BigDecimal m) { this.montantRevise = m; }
+    public BigDecimal getAeInitial() { return aeInitial; }
+    public void setAeInitial(BigDecimal m) { this.aeInitial = m; }
+    public BigDecimal getAeRevise() { return aeRevise; }
+    public void setAeRevise(BigDecimal m) { this.aeRevise = m; }
 }

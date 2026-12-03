@@ -111,6 +111,12 @@ Ce qui est conservé du socle : l'arbre Programme › Action › Activité et se
 (phases et jalons pondérés, APP) et le suivi des décaissements (engagé, liquidé, payé, TCB, IEB) avec leur double validation.
 L'exécution budgétaire du suivi de performance (AE engagées, CP consommés, crédits LFI et ouverts) est lue de ces saisies.
 
+**Crédits AE / CP.** Chaque ligne budgétaire porte des AE et des CP (initiaux = LFI, révisés = ouverts). Le cadre de
+performance n'en garde aucune copie : il les relit à chaque affichage via l'interface `SourceCredits`
+(aujourd'hui les lignes budgétaires de GAR, demain l'API du micro-service Crédit), au niveau de l'action et consolidés
+au niveau du programme. Dans le CMR, ils s'affichent au-dessus des cibles, alignés sur les exercices N à N+3, en saisie
+comme en consultation. Dans le suivi, les contrôles PERF-02 et PERF-03 portent séparément sur les AE et les CP.
+
 ## Choix par défaut à valider
 
 Ces options sont actives par défaut, modifiables dans **Paramétrage › Règles de calcul**, et signalées par le badge
@@ -121,7 +127,7 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 | Bornes de l'IEB | vigilance 0,85 · aligné 0,95 · haut 1,05 (la présentation laissait 0,95–1,00 non classé) |
 | Pondération de l'APP au parent | double APP : stratégique (poids) pour l'affichage, budgétaire pour l'IEB |
 | Définition du consommé | montant payé (l'engagé reste affiché) |
-| Budget de référence | budget révisé |
+| Budget de référence (TCB, IEB) | CP ouverts (révisés) ; les AE servent au suivi des engagements |
 | Périodicité | trimestrielle |
 | Niveau de saisie | niveau le plus bas (Activité) |
 | Saisie mobile hors ligne | prévue, pas encore livrée dans le socle |
@@ -135,7 +141,7 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 
 1. Dépôt des pièces directement vers MinIO par URL présignée (pour les gros fichiers) et antivirus.
 2. Application mobile hors ligne pour les constats terrain (photos géolocalisées).
-3. Exports du CMR et des rapports trimestriels de performance (Excel, PDF) ; distinction AE / CP dans les lignes budgétaires.
+3. Exports du CMR et des rapports trimestriels de performance (Excel, PDF) ; client de l'API du micro-service Crédit du SIGIF (`SourceCredits`).
 4. Sécurité au niveau des lignes PostgreSQL (RLS) en plus du filtrage applicatif ; double authentification pour les rôles d'administration.
 5. Exports (Excel, PDF) et connecteurs vers Metabase ou Superset.
 6. Tests de charge (Gatling) sur le scénario de fin de période à 2000 utilisateurs.
@@ -145,7 +151,14 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 **Pour l'instant, GAR se déploie uniquement en local** (`docker compose up --build`, voir « Démarrer ») en attendant
 l'installation des serveurs de recette et de production. Le job de déploiement du workflow est désactivé tant que la
 variable de dépôt `DEPLOIEMENT_ACTIF` ne vaut pas `true` ; les tests et la construction des images continuent de tourner.
-Adresses prévues (provisoires, à confirmer) :
+En attendant, les domaines pointent vers la machine locale : ajouter dans `/etc/hosts`
+
+```
+127.0.0.1  gar.inclusiveit.sn recettegar.inclusiveit.sn
+```
+
+puis mettre `GAR_HOTE=gar.inclusiveit.sn` dans `.env` (voir `.env.example`) et ouvrir http://gar.inclusiveit.sn:18081.
+Adresses cibles des futurs serveurs :
 
 | Environnement | Adresse | Branche |
 |---|---|---|

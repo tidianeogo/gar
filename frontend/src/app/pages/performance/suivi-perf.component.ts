@@ -92,7 +92,9 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
         </div>
 
         <div class="section defilement">
-          <h3>Exécution budgétaire · crédit LFI {{ a.creditLfi | montant }} · crédits ouverts {{ a.creditsOuverts | montant }}</h3>
+          <h3>Exécution budgétaire</h3>
+          <div class="panneau-credits"><strong>Crédits de l'action</strong> · AE : LFI {{ a.credits.aeLfi | montant }}, ouvertes {{ a.credits.aeOuverts | montant }}
+            · CP : LFI {{ a.credits.cpLfi | montant }}, ouverts {{ a.credits.cpOuverts | montant }}</div>
           <table class="tableau">
             <thead><tr><th></th>@for (b of a.budget; track b.trimestre) { <th class="num">T{{ b.trimestre }}</th> }</tr></thead>
             <tbody>
@@ -105,7 +107,7 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
               <tr><td>Avancement physique pondéré des activités</td>@for (b of a.budget; track b.trimestre) { <td class="num fige">{{ b.execution?.app | pct }}</td> }</tr>
             </tbody>
           </table>
-          <p class="petit discret">Les AE engagées et CP consommés proviennent des déclarations de décaissement validées (non modifiables ici, PERF-05). Le prévisionnel T4 ne peut excéder les crédits ouverts (PERF-03).</p>
+          <p class="petit discret">Les AE engagées et CP consommés proviennent des déclarations de décaissement validées (non modifiables ici, PERF-05). Le prévisionnel AE (resp. CP) cumulé T4 doit égaler les AE (resp. CP) votées en LFI en V0 (PERF-02) et ne peut excéder les AE (resp. CP) ouvertes de V1 à V3 (PERF-03).</p>
         </div>
 
         <div class="actions" style="flex-wrap:wrap">

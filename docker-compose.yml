@@ -61,7 +61,7 @@ services:
       GAR_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       GAR_KEYCLOAK_ADMIN_USER: admin
       GAR_KEYCLOAK_ADMIN_PASSWORD: admin
-      GAR_FRONTEND_URL: http://localhost:${GAR_PORT_PORTAIL:-18081}
+      GAR_FRONTEND_URL: http://${GAR_HOTE:-localhost}:${GAR_PORT_PORTAIL:-18081}
       GAR_MINIO_ENDPOINT: http://stockage:8333
       GAR_MINIO_PUBLIC_ENDPOINT: http://${GAR_HOTE:-localhost}:${GAR_PORT_S3:-18333}
       GAR_MINIO_ACCESS_KEY: gar

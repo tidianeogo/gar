@@ -155,6 +155,14 @@ class PerformanceIntegrationTest {
         // PERF-03 : prévisionnel T4 au-delà des crédits ouverts
         send(put("/api/performance/suivi/actions/" + a11), qui("raction"),
                 Map.of("budget", List.of(Map.of("trimestre", 4, "categorie", "CP", "montant", 1e15))), 400);
+        // AE et CP distincts : un prévisionnel AE au-delà des CP ouverts mais dans les AE ouvertes est accepté, pas en CP
+        java.math.BigDecimal cpOuverts = act.get("credits").get("cpOuverts").decimalValue();
+        assertThat(act.get("credits").get("aeOuverts").decimalValue()).isGreaterThan(cpOuverts);
+        double auDela = cpOuverts.doubleValue() + 1;
+        send(put("/api/performance/suivi/actions/" + a11), qui("raction"),
+                Map.of("budget", List.of(Map.of("trimestre", 4, "categorie", "AE", "montant", auDela))), 200);
+        send(put("/api/performance/suivi/actions/" + a11), qui("raction"),
+                Map.of("budget", List.of(Map.of("trimestre", 4, "categorie", "CP", "montant", auDela))), 400);
         // Réalisé T3 sous la cible : la soumission exige une justification (PERF-08, SA-PERF-08)
         send(put("/api/performance/suivi/actions/" + a11), qui("raction"), Map.of("indicateurs", List.of(
                 Map.of("indicateurId", i1, "trimestre", 3, "prevu", 82, "realise", 81),
@@ -183,5 +191,21 @@ class PerformanceIntegrationTest {
         assertThat(s.get("lignes").size()).isGreaterThanOrEqualTo(6);
         JsonNode tdb = get("/api/performance/tableau-de-bord", qui("cprog"));
         assertThat(tdb.get("suivi")).hasSizeGreaterThanOrEqualTo(2);
+    }
+
+    @Test @Order(6)
+    void creditsAeCpDuCmr() throws Exception {
+        JsonNode p = get("/api/performance/cmr/programmes/" + idProgramme("1"), qui("rprog"));
+        JsonNode cp = p.get("credits").get(0);
+        assertThat(cp.get("aeLfi").decimalValue()).isGreaterThan(cp.get("cpLfi").decimalValue());
+        assertThat(cp.get("cpLfi").decimalValue().signum()).isPositive();
+        java.math.BigDecimal ae = java.math.BigDecimal.ZERO, cpa = java.math.BigDecimal.ZERO;
+        for (JsonNode a : p.get("actions")) {
+            ae = ae.add(a.get("credits").get(0).get("aeLfi").decimalValue());
+            cpa = cpa.add(a.get("credits").get(0).get("cpLfi").decimalValue());
+        }
+        assertThat(cp.get("aeLfi").decimalValue()).isEqualByComparingTo(ae);   // programme = somme de ses actions
+        assertThat(cp.get("cpLfi").decimalValue()).isEqualByComparingTo(cpa);
+        assertThat(p.get("sourceCredits").asText()).isNotBlank();
     }
 }

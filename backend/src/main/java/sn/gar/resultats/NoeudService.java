@@ -118,7 +118,7 @@ public class NoeudService {
                     .map(j -> new JalonVue(j.getId(), j.getLibelle(), j.getPoidsDansPhase(), j.getDatePrevue(), j.isPreuveRequise()))
                     .toList())).toList();
             bu = budgets.findByNoeudIdOrderByExerciceAscLibelleAsc(id).stream().map(b -> new BudgetVue(b.getId(), b.getExercice(),
-                    b.getLibelle(), b.getSourceFinancement(), b.getMontantInitial(), b.getMontantRevise())).toList();
+                    b.getLibelle(), b.getSourceFinancement(), b.getMontantInitial(), b.getMontantRevise(), b.getAeInitial(), b.getAeRevise())).toList();
         }
         String modele = n.getModelePhasageId() == null ? null : modeles.findById(n.getModelePhasageId()).map(ModelePhasage::getLibelle).orElse(null);
         String unite = n.getUniteOrgId() == null ? null : unites.findById(n.getUniteOrgId()).map(UniteOrg::getLibelle).orElse(null);
@@ -466,8 +466,9 @@ public class NoeudService {
 
     // ---------------------------------------------------------------- budget
 
+    /** montantInitial / montantRevise : CP ; aeInitial / aeRevise : AE (par défaut égales aux CP). */
     public record BudgetForm(Integer exercice, String libelle, String sourceFinancement, BigDecimal montantInitial,
-                             BigDecimal montantRevise, String motif) {}
+                             BigDecimal montantRevise, BigDecimal aeInitial, BigDecimal aeRevise, String motif) {}
 
     @Transactional
     public LigneBudget ajouterBudget(UUID noeudId, BudgetForm f) {
@@ -475,7 +476,7 @@ public class NoeudService {
         perimetre.exiger(n, Permission.PLANIFIER);
         if (!niveaux.findById(n.getNiveauId()).map(Niveau::isPorteSaisie).orElse(false))
             throw ApiException.invalide("Le budget est porté par les nœuds de saisie ; les niveaux supérieurs le consolident");
-        if (f.libelle() == null || f.montantInitial() == null) throw ApiException.invalide("Libellé et montant initial requis");
+        if (f.libelle() == null || f.montantInitial() == null) throw ApiException.invalide("Libellé et CP initiaux requis");
         LigneBudget b = new LigneBudget();
         b.setNoeudId(noeudId);
         b.setExercice(f.exercice() == null ? LocalDate.now().getYear() : f.exercice());
@@ -483,8 +484,10 @@ public class NoeudService {
         if (f.sourceFinancement() != null && !f.sourceFinancement().isBlank()) b.setSourceFinancement(f.sourceFinancement().trim());
         b.setMontantInitial(positifOuNul(f.montantInitial()));
         b.setMontantRevise(positifOuNul(f.montantRevise() == null ? f.montantInitial() : f.montantRevise()));
+        b.setAeInitial(positifOuNul(f.aeInitial() == null ? f.montantInitial() : f.aeInitial()));
+        b.setAeRevise(positifOuNul(f.aeRevise() == null ? b.getAeInitial() : f.aeRevise()));
         budgets.save(b);
-        audit.tracer("BUDGET_AJOUTE", "LIGNE_BUDGET", b.getId(), n.getCode() + " " + b.getLibelle() + " " + b.getMontantRevise());
+        audit.tracer("BUDGET_AJOUTE", "LIGNE_BUDGET", b.getId(), n.getCode() + " " + b.getLibelle() + " AE " + b.getAeRevise() + " CP " + b.getMontantRevise());
         demanderCalcul(n);
         return b;
     }
@@ -496,11 +499,20 @@ public class NoeudService {
         perimetre.exiger(n, Permission.PLANIFIER);
         if (f.libelle() != null) b.setLibelle(f.libelle().trim());
         if (f.sourceFinancement() != null) b.setSourceFinancement(f.sourceFinancement().trim());
-        if (f.montantInitial() != null && "BROUILLON".equals(n.getStatut())) b.setMontantInitial(positifOuNul(f.montantInitial()));
-        if (f.montantRevise() != null && f.montantRevise().compareTo(b.getMontantRevise()) != 0) {
-            if (!"BROUILLON".equals(n.getStatut()) && (f.motif() == null || f.motif().isBlank()))
-                throw ApiException.invalide("Une révision budgétaire doit être motivée");
-            audit.tracer("BUDGET_REVISE", "LIGNE_BUDGET", id, b.getMontantRevise() + " → " + f.montantRevise() + " ; motif : " + f.motif());
+        if ("BROUILLON".equals(n.getStatut())) {
+            if (f.montantInitial() != null) b.setMontantInitial(positifOuNul(f.montantInitial()));
+            if (f.aeInitial() != null) b.setAeInitial(positifOuNul(f.aeInitial()));
+        }
+        boolean reviseCp = f.montantRevise() != null && f.montantRevise().compareTo(b.getMontantRevise()) != 0;
+        boolean reviseAe = f.aeRevise() != null && f.aeRevise().compareTo(b.getAeRevise()) != 0;
+        if ((reviseCp || reviseAe) && !"BROUILLON".equals(n.getStatut()) && (f.motif() == null || f.motif().isBlank()))
+            throw ApiException.invalide("Une révision budgétaire doit être motivée");
+        if (reviseAe) {
+            audit.tracer("BUDGET_REVISE", "LIGNE_BUDGET", id, "AE " + b.getAeRevise() + " → " + f.aeRevise() + " ; motif : " + f.motif());
+            b.setAeRevise(positifOuNul(f.aeRevise()));
+        }
+        if (reviseCp) {
+            audit.tracer("BUDGET_REVISE", "LIGNE_BUDGET", id, "CP " + b.getMontantRevise() + " → " + f.montantRevise() + " ; motif : " + f.motif());
             b.setMontantRevise(positifOuNul(f.montantRevise()));
         }
         budgets.save(b);

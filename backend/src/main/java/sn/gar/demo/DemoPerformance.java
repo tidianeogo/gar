@@ -216,8 +216,8 @@ public class DemoPerformance {
 
     /** Prévisionnel budgétaire cumulé : répartition linéaire des crédits LFI de l'action. */
     private void budget(Noeud a) {
-        ExecutionBudgetaire.Credits cr = execution.credits(a, an);
-        if (cr.lfi().signum() == 0) return;
+        sn.gar.credits.Credits cr = execution.credits(a, an);
+        if (cr.cpLfi().signum() == 0) return;
         for (int t = 1; t <= 4; t++) {
             for (String cat : List.of("AE", "CP")) {
                 PrevisionBudget p = new PrevisionBudget();
@@ -225,7 +225,7 @@ public class DemoPerformance {
                 p.setExercice(an);
                 p.setTrimestre(t);
                 p.setCategorie(cat);
-                BigDecimal part = cr.lfi().multiply(BigDecimal.valueOf("AE".equals(cat) ? Math.min(4, t + 1) : t)).divide(BigDecimal.valueOf(4));
+                BigDecimal part = cr.lfi(cat).multiply(BigDecimal.valueOf("AE".equals(cat) ? Math.min(4, t + 1) : t)).divide(BigDecimal.valueOf(4));
                 p.setMontant(part.setScale(0, java.math.RoundingMode.HALF_UP));
                 previsions.save(p);
             }

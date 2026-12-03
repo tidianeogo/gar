@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, messageErreur } from '../../core/api.service';
-import { ActionCmr, IndicateurCmr, ProgrammeCmr, SyntheseCmr } from '../../core/modeles';
+import { ActionCmr, Credits, IndicateurCmr, ProgrammeCmr, SyntheseCmr } from '../../core/modeles';
 import { LibellePipe, MontantPipe } from '../../shared/format.pipes';
 
 const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', 'PERIODICITE_COLLECTE', 'RESPONSABLE_COLLECTE'];
@@ -72,8 +72,8 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
     <!-- ===================================================== E-03 -->
     @if (prog(); as p) {
       <div class="panneau-credits section">
-        <strong>Crédits planifiés du programme</strong> (lus le {{ p.creditsLusLe | date:'d MMM y à HH:mm' }}, jamais ressaisis) :
-        @for (c of p.credits; track c.exercice) { <span class="nowrap"> {{ c.exercice }} : {{ c.lfi | montant }} initial · {{ c.ouverts | montant }} révisé ;</span> }
+        <strong>Crédits planifiés du programme</strong> (source : {{ p.sourceCredits }}, lus le {{ p.creditsLusLe | date:'d MMM y à HH:mm' }}, jamais recopiés) :
+        @for (c of p.credits; track c.exercice) { <span class="nowrap"> {{ c.exercice }} : AE {{ c.aeOuverts | montant }} · CP {{ c.cpOuverts | montant }} ;</span> }
         <button class="btn petit lien" (click)="charger()">Actualiser les crédits</button>
       </div>
       @for (a of p.actions; track a.id) {
@@ -82,8 +82,6 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
             <div>
               <span class="type-perf">Action</span> <strong>{{ a.code }} · {{ a.libelle }}</strong>
               <div class="petit discret">{{ a.objectifSpecifiqueCode ? a.objectifSpecifiqueCode + ' · ' + a.objectifSpecifique : 'Aucun objectif spécifique rattaché' }}</div>
-              <div class="petit discret">Crédits de l'action :
-                @for (c of a.credits; track c.exercice) { {{ c.exercice }} {{ c.ouverts | montant }} ; }</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
               <div>Cibles <span class="pastille" [class]="a.cibles.etat">{{ a.cibles.etat | libelle }}</span>
@@ -96,6 +94,18 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
             <table class="tableau">
               <thead><tr><th>Indicateur</th><th class="num">Réf. {{ campagne() - 1 }}</th><th class="num">Estim. {{ campagne() }}</th>
                 <th class="num">Cible {{ campagne() + 1 }}</th><th class="num">Cible {{ campagne() + 2 }}</th><th class="num">Cible {{ campagne() + 3 }}</th><th></th></tr></thead>
+              <tbody class="credits-cmr">
+                @for (l of lignesCredits; track l.libelle) {
+                  <tr [class.programme]="l.programme">
+                    <td>{{ l.libelle }}</td><td></td>
+                    @for (an of [0, 1, 2, 3]; track an) {
+                      <td class="num nowrap" [title]="'LFI : ' + (montantCredit(l.programme ? p.credits : a.credits, campagne() + an, l.cat, 'Lfi') | montant)">
+                        {{ montantCredit(l.programme ? p.credits : a.credits, campagne() + an, l.cat, 'Ouverts') | montant }}</td>
+                    }
+                    <td></td>
+                  </tr>
+                }
+              </tbody>
               <tbody>
               @for (r of a.resultats; track r.id) {
                 <tr><td colspan="7" class="petit discret"><strong>{{ r.code }}</strong> {{ r.libelle }}</td></tr>
@@ -167,6 +177,16 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
   }`
 })
 export class CmrComponent {
+  /** Crédits affichés au-dessus des cibles, alignés sur les exercices, pour garder des cibles cohérentes avec les moyens programmés. */
+  lignesCredits = [
+    { libelle: "AE de l'action", cat: 'ae', programme: false }, { libelle: "CP de l'action", cat: 'cp', programme: false },
+    { libelle: 'AE du programme', cat: 'ae', programme: true }, { libelle: 'CP du programme', cat: 'cp', programme: true },
+  ];
+  montantCredit(l: Credits[], exercice: number, cat: string, quoi: 'Lfi' | 'Ouverts'): number | null {
+    const c = l.find(x => x.exercice === exercice) as unknown as Record<string, number> | undefined;
+    return c ? c[cat + quoi] : null;
+  }
+
   private api = inject(ApiService);
   private route = inject(ActivatedRoute);
   types = TYPES;

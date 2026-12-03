@@ -187,9 +187,10 @@ public class CmrService {
                                boolean validerCibles, boolean validerComplements, boolean retourner) {}
     public record ActionCmr(UUID id, String code, String libelle, String objectifSpecifiqueCode, String objectifSpecifique,
                             List<ResultatCmr> resultats, EtatVue cibles, EtatVue complements, DroitsAction droits,
-                            List<ExecutionBudgetaire.Credits> credits) {}
+                            List<sn.gar.credits.Credits> credits) {}
     public record ProgrammeCmr(UUID id, String code, String libelle, CampagneVue campagne, List<ActionCmr> actions,
-                               List<ExecutionBudgetaire.Credits> credits, OffsetDateTime creditsLusLe) {}
+                               List<sn.gar.credits.Credits> credits, OffsetDateTime creditsLusLe,
+                               String sourceCredits) {}
 
     @Transactional
     public ProgrammeCmr programme(UUID programmeId, Integer exercice) {
@@ -204,8 +205,9 @@ public class CmrService {
             if (!hab.peutVoir(a)) continue;
             acts.add(actionCmr(a, n, annees));
         }
-        List<ExecutionBudgetaire.Credits> credits = new ArrayList<>(execution.credits(p, annees).values());
-        return new ProgrammeCmr(p.getId(), p.getCode(), p.getLibelle(), vue(c), acts, credits, OffsetDateTime.now());
+        List<sn.gar.credits.Credits> credits = new ArrayList<>(execution.credits(p, annees).values());
+        return new ProgrammeCmr(p.getId(), p.getCode(), p.getLibelle(), vue(c), acts, credits, OffsetDateTime.now(),
+                execution.sourceCredits());
     }
 
     private ActionCmr actionCmr(Noeud a, int n, List<Integer> annees) {

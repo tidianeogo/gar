@@ -39,8 +39,9 @@ public final class Vues {
 
     public record JalonVue(UUID id, String libelle, BigDecimal poidsDansPhase, LocalDate datePrevue, boolean preuveRequise) {}
 
+    /** montantInitial / montantRevise : CP initiaux et ouverts ; aeInitial / aeRevise : AE initiales et ouvertes. */
     public record BudgetVue(UUID id, int exercice, String libelle, String sourceFinancement, BigDecimal montantInitial,
-                            BigDecimal montantRevise) {}
+                            BigDecimal montantRevise, BigDecimal aeInitial, BigDecimal aeRevise) {}
 
     public record ActeurVue(String role, String roleLibelle, String nom, boolean herite) {}
 

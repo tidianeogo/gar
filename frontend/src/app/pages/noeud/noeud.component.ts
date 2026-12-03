@@ -81,7 +81,7 @@ export class NoeudComponent {
   phasesEdit: { id: string; code: string; libelle: string; poids: number; debutPrevu: string | null; finPrevue: string | null }[] = [];
   motif = '';
   nouveauJalon: Record<string, { libelle: string; poidsDansPhase: number | null; datePrevue: string | null }> = {};
-  nouveauBudget = { libelle: '', sourceFinancement: '', montantInitial: null as number | null, exercice: new Date().getFullYear() };
+  nouveauBudget = { libelle: '', sourceFinancement: '', aeInitial: null as number | null, montantInitial: null as number | null, exercice: new Date().getFullYear() };
   poidsEnfants: Record<string, number> = {};
   partPoids(id: string): number {
     const total = Object.values(this.poidsEnfants).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -165,13 +165,13 @@ export class NoeudComponent {
 
   ajouterBudget() {
     this.api.ajouterBudget(this.idCourant(), this.nouveauBudget).subscribe({
-      next: () => { this.nouveauBudget = { libelle: '', sourceFinancement: '', montantInitial: null, exercice: new Date().getFullYear() }; this.ok('Ligne budgétaire ajoutée.'); },
+      next: () => { this.nouveauBudget = { libelle: '', sourceFinancement: '', aeInitial: null, montantInitial: null, exercice: new Date().getFullYear() }; this.ok('Ligne budgétaire ajoutée.'); },
       error: e => this.ko(e)
     });
   }
-  reviserBudget(id: string, montant: string) {
+  reviserBudget(id: string, ae: string, cp: string) {
     const motif = this.d()?.noeud.statut === 'BROUILLON' ? undefined : prompt('Motif de la révision budgétaire') ?? undefined;
-    this.api.modifierBudget(id, { montantRevise: Number(montant), motif }).subscribe({ next: () => this.ok('Budget révisé.'), error: e => this.ko(e) });
+    this.api.modifierBudget(id, { aeRevise: Number(ae), montantRevise: Number(cp), motif }).subscribe({ next: () => this.ok('Budget révisé.'), error: e => this.ko(e) });
   }
   supprimerBudget(id: string) { this.api.supprimerBudget(id).subscribe({ next: () => this.ok('Ligne supprimée.'), error: e => this.ko(e) }); }
 

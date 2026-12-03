@@ -126,6 +126,8 @@
               }
             </tbody>
           </table>
+          <p class="petit discret">Double comptabilité : les AE plafonnent les engagements (parfois pluriannuels), les CP les paiements de l'exercice.
+            Le taux de consommation (TCB) et l'IEB se calculent sur les CP.</p>
           @if (peut('PLANIFIER')) {
             <div class="actions" style="margin-top:12px">
               @if (d.noeud.statut !== 'BROUILLON') { <input style="max-width:360px" placeholder="Motif de la révision" [(ngModel)]="motif"> }
@@ -163,24 +165,37 @@
         <div class="section">
           <h3>Budget</h3>
           <table class="tableau">
-            <thead><tr><th>Exercice</th><th>Ligne</th><th>Source</th><th class="num">Initial</th><th class="num">Révisé</th><th></th></tr></thead>
+            <thead><tr><th>Exercice</th><th>Ligne</th><th>Source</th><th class="num">AE initiales</th><th class="num">AE ouvertes</th><th class="num">CP initiaux</th><th class="num">CP ouverts</th><th></th></tr></thead>
             <tbody>
               @for (b of d.budget; track b.id) {
                 <tr><td>{{ b.exercice }}</td><td>{{ b.libelle }}</td><td>{{ b.sourceFinancement }}</td>
-                  <td class="num">{{ b.montantInitial | montant:true }}</td>
-                  <td class="num nowrap">@if (peut('PLANIFIER')) { <input #rev style="width:150px;text-align:right" type="number" [value]="b.montantRevise"> <button class="btn lien petit" (click)="reviserBudget(b.id, rev.value)">réviser</button> } @else { {{ b.montantRevise | montant:true }} }</td>
-                  <td class="nowrap">@if (peut('PLANIFIER')) {
-                    @if (d.noeud.statut === 'BROUILLON') { · <button class="btn lien petit" (click)="supprimerBudget(b.id)">supprimer</button> } }</td></tr>
+                  <td class="num">{{ b.aeInitial | montant:true }}</td>
+                  @if (peut('PLANIFIER')) {
+                    <td class="num"><input #revAe style="width:140px;text-align:right" type="number" [value]="b.aeRevise"></td>
+                    <td class="num">{{ b.montantInitial | montant:true }}</td>
+                    <td class="num"><input #rev style="width:140px;text-align:right" type="number" [value]="b.montantRevise"></td>
+                    <td class="nowrap"><button class="btn lien petit" (click)="reviserBudget(b.id, revAe.value, rev.value)">réviser</button>
+                      @if (d.noeud.statut === 'BROUILLON') { · <button class="btn lien petit" (click)="supprimerBudget(b.id)">supprimer</button> }</td>
+                  } @else {
+                    <td class="num">{{ b.aeRevise | montant:true }}</td>
+                    <td class="num">{{ b.montantInitial | montant:true }}</td>
+                    <td class="num">{{ b.montantRevise | montant:true }}</td>
+                    <td></td>
+                  }
+                </tr>
               }
-              @if (!d.budget.length) { <tr><td colspan="6" class="discret">Aucune ligne budgétaire.</td></tr> }
+              @if (!d.budget.length) { <tr><td colspan="8" class="discret">Aucune ligne budgétaire.</td></tr> }
             </tbody>
           </table>
+          <p class="petit discret">Double comptabilité : les AE plafonnent les engagements (parfois pluriannuels), les CP les paiements de l'exercice.
+            Le taux de consommation (TCB) et l'IEB se calculent sur les CP.</p>
           @if (peut('PLANIFIER')) {
             <div class="actions" style="margin-top:12px">
               <input class="mini" type="number" [(ngModel)]="nouveauBudget.exercice">
               <input style="max-width:220px" placeholder="Libellé" [(ngModel)]="nouveauBudget.libelle">
               <input style="max-width:200px" placeholder="Source de financement" [(ngModel)]="nouveauBudget.sourceFinancement">
-              <input style="max-width:180px" type="number" placeholder="Montant ({{ session.devise() }})" [(ngModel)]="nouveauBudget.montantInitial">
+              <input style="max-width:170px" type="number" placeholder="AE ({{ session.devise() }})" [(ngModel)]="nouveauBudget.aeInitial">
+              <input style="max-width:170px" type="number" placeholder="CP ({{ session.devise() }})" [(ngModel)]="nouveauBudget.montantInitial">
               <button class="btn secondaire petit" (click)="ajouterBudget()" [disabled]="!nouveauBudget.libelle || !nouveauBudget.montantInitial">Ajouter</button>
             </div>
           }

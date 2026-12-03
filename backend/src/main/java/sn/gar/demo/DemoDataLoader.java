@@ -364,6 +364,9 @@ public class DemoDataLoader implements ApplicationRunner {
         b.setSourceFinancement("Budget de l'État");
         b.setMontantInitial(BigDecimal.valueOf(budgetM).multiply(M));
         b.setMontantRevise(BigDecimal.valueOf(budgetM).multiply(M));
+        // AE pluriannuelles : l'engagement couvre aussi la part payée l'exercice suivant.
+        b.setAeInitial(BigDecimal.valueOf(budgetM).multiply(M).multiply(new BigDecimal("1.4")));
+        b.setAeRevise(b.getAeInitial());
         budgets.save(b);
         return n;
     }

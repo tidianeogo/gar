@@ -172,8 +172,8 @@ public class SuiviPerfService {
     public record Axe(String statut, String explication) {}
     public record Appreciation(int trimestre, Axe efficacite, Axe efficience, Axe coherence, BigDecimal tauxAtteinte,
                                BigDecimal rythmeRealisation, String sourceRythme, BigDecimal rythmeConsommation) {}
-    public record ActionSuivi(UUID id, String code, String libelle, List<IndicateurSuivi> indicateurs, BigDecimal creditLfi,
-                              BigDecimal creditsOuverts, List<Budget> budget, Appreciation appreciation,
+    public record ActionSuivi(UUID id, String code, String libelle, List<IndicateurSuivi> indicateurs,
+                              sn.gar.credits.Credits credits, List<Budget> budget, Appreciation appreciation,
                               CmrService.EtatVue etat, boolean peutSaisir, boolean peutValider, boolean peutRetourner) {}
     public record SuiviProgramme(UUID id, String code, String libelle, int exercice, VersionVue version, boolean versionOuverte,
                                  List<ActionSuivi> actions) {}
@@ -246,7 +246,7 @@ public class SuiviPerfService {
                     cour == null ? null : cour.getCommentaireEcart(), justif, progression(i, ref, pap, dernierRealise(m, k))));
         }
 
-        ExecutionBudgetaire.Credits cr = execution.credits(a, e);
+        sn.gar.credits.Credits cr = execution.credits(a, e);
         Map<String, BigDecimal> pb = new HashMap<>();
         previsions.findByActionIdAndExercice(a.getId(), e).forEach(x -> pb.put(x.getCategorie() + x.getTrimestre(), x.getMontant()));
         List<Budget> budget = new ArrayList<>();
@@ -255,7 +255,7 @@ public class SuiviPerfService {
             budget.add(new Budget(t, pb.get("AE" + t), pb.get("CP" + t), peutSaisir && t > k, ex));
         }
         Appreciation app = k >= 1 ? apprecier(li, k, cr, budget.get(k - 1), execution.execution(a, e, k)) : null;
-        return new ActionSuivi(a.getId(), a.getCode(), a.getLibelle(), li, cr.lfi(), cr.ouverts(), budget, app,
+        return new ActionSuivi(a.getId(), a.getCode(), a.getLibelle(), li, cr, budget, app,
                 etat == null ? null : new CmrService.EtatVue(etat.getEtat(), etat.getMotif(), etat.getSoumisLe(), etat.getValideLe()),
                 peutSaisir, v != null && workflow.peutValider(SUIVI, a), v != null && hab.peut(a, Permission.RETOURNER_PERF));
     }
@@ -293,7 +293,7 @@ public class SuiviPerfService {
         return p.max(BigDecimal.ZERO).min(new BigDecimal("1.5")).setScale(4, RoundingMode.HALF_UP);
     }
 
-    Appreciation apprecier(List<IndicateurSuivi> inds, int k, ExecutionBudgetaire.Credits cr, Budget bk,
+    Appreciation apprecier(List<IndicateurSuivi> inds, int k, sn.gar.credits.Credits cr, Budget bk,
                            ExecutionBudgetaire.Execution ex) {
         // Efficacité
         BigDecimal pAtteint = BigDecimal.ZERO, pEvalue = BigDecimal.ZERO, pProg = BigDecimal.ZERO, sProg = BigDecimal.ZERO;
@@ -323,11 +323,11 @@ public class SuiviPerfService {
         else if (ex != null && ex.app() != null) { rythmeReal = ex.app().divide(CENT, MC); source = "APP"; }
         else { rythmeReal = null; source = null; }
         BigDecimal consomme = ex == null || !ex.disponible() ? null : ex.consomme();
-        BigDecimal rythmeConso = consomme == null || cr.ouverts().signum() == 0 ? null : consomme.divide(cr.ouverts(), MC);
+        BigDecimal rythmeConso = consomme == null || cr.cpOuverts().signum() == 0 ? null : consomme.divide(cr.cpOuverts(), MC);
 
         // Efficience
         BigDecimal prevuCp = bk.prevuCp() != null ? bk.prevuCp()
-                : cr.ouverts().multiply(BigDecimal.valueOf(k)).divide(BigDecimal.valueOf(4), MC);
+                : cr.cpOuverts().multiply(BigDecimal.valueOf(k)).divide(BigDecimal.valueOf(4), MC);
         Axe efficience;
         if (efficacite.statut() == null || consomme == null) efficience = new Axe(null, "Efficacité ou exécution non disponible");
         else {
@@ -413,7 +413,7 @@ public class SuiviPerfService {
             if (change) { s.setModifieLe(OffsetDateTime.now()); suivis.save(s); }
         }
         if (f.budget() != null) {
-            ExecutionBudgetaire.Credits cr = execution.credits(a, e);
+            sn.gar.credits.Credits cr = execution.credits(a, e);
             for (BudgetForm b : f.budget()) {
                 if (!"AE".equals(b.categorie()) && !"CP".equals(b.categorie())) throw ApiException.invalide("Catégorie AE ou CP");
                 if (b.trimestre() <= k) {
@@ -425,8 +425,8 @@ public class SuiviPerfService {
                 }
                 if (b.montant() != null && b.montant().signum() < 0) throw ApiException.invalide("Montant négatif");
                 // PERF-03 : de V1 à V3, le prévisionnel cumulé T4 ne peut excéder les crédits ouverts.
-                if (k >= 1 && k <= 3 && b.trimestre() == 4 && b.montant() != null && b.montant().compareTo(cr.ouverts()) > 0)
-                    throw ApiException.invalide("Prévisionnel " + b.categorie() + " T4 supérieur aux crédits ouverts de l'action (PERF-03)");
+                if (k >= 1 && k <= 3 && b.trimestre() == 4 && b.montant() != null && b.montant().compareTo(cr.ouverts(b.categorie())) > 0)
+                    throw ApiException.invalide("Prévisionnel " + b.categorie() + " T4 supérieur aux " + b.categorie() + " ouverts de l'action (PERF-03)");
                 Optional<PrevisionBudget> ex = previsions.findByActionIdAndExerciceAndTrimestreAndCategorie(a.getId(), e, b.trimestre(), b.categorie());
                 if (b.montant() == null) { ex.ifPresent(previsions::delete); continue; }
                 PrevisionBudget p = ex.orElseGet(PrevisionBudget::new);
@@ -474,12 +474,12 @@ public class SuiviPerfService {
         if (k == 0) {
             for (String cat : List.of("AE", "CP")) {
                 BigDecimal m = "AE".equals(cat) ? b4.prevuAe() : b4.prevuCp();
-                if (m == null || m.compareTo(s.creditLfi()) != 0)
-                    err.add("Prévisionnel " + cat + " cumulé T4 différent des crédits votés en LFI (PERF-02)");
+                if (m == null || m.compareTo(s.credits().lfi(cat)) != 0)
+                    err.add("Prévisionnel " + cat + " cumulé T4 différent des " + cat + " votées en LFI (PERF-02)");
             }
         } else if (k <= 3) {
-            if (b4.prevuAe() != null && b4.prevuAe().compareTo(s.creditsOuverts()) > 0) err.add("Prévisionnel AE T4 supérieur aux crédits ouverts (PERF-03)");
-            if (b4.prevuCp() != null && b4.prevuCp().compareTo(s.creditsOuverts()) > 0) err.add("Prévisionnel CP T4 supérieur aux crédits ouverts (PERF-03)");
+            if (b4.prevuAe() != null && b4.prevuAe().compareTo(s.credits().aeOuverts()) > 0) err.add("Prévisionnel AE T4 supérieur aux AE ouvertes (PERF-03)");
+            if (b4.prevuCp() != null && b4.prevuCp().compareTo(s.credits().cpOuverts()) > 0) err.add("Prévisionnel CP T4 supérieur aux CP ouverts (PERF-03)");
         }
         if (!err.isEmpty()) throw ApiException.invalide(String.join(" ; ", err));
     }

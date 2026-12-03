@@ -214,3 +214,8 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 @media (max-width: 760px) { .triangle { grid-template-columns: 1fr; } .saisie-num { width: 76px; } }
 .panneau-credits { border-left: 3px solid var(--violet); background: var(--surface); padding: 12px 16px; }
 .fige { background: var(--surface); color: var(--encre-3); }
+
+/* CMR : crédits AE / CP alignés sur les colonnes des cibles */
+.credits-cmr td { background: var(--surface); font-size: 12.5px; }
+.credits-cmr tr.programme td { font-style: italic; }
+.credits-cmr tr:last-child td { border-bottom: 2px solid var(--filet-fort); }
