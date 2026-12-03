@@ -85,13 +85,14 @@ public class CmrService {
     }
 
     private boolean peutChangerPhase() {
-        return hab.peutGlobal(Permission.VALIDER_CADRE) || courant.rolesRealm().contains("ADMIN_FONCTIONNEL");
+        // Calendrier budgétaire national : phases de la campagne pilotées par la DGB / DPB.
+        return hab.peutGlobal(Permission.VALIDER_CENTRAL) || courant.rolesRealm().contains("ADMIN_FONCTIONNEL");
     }
 
     /** Changement de phase : un instantané du CMR est conservé pour comparer les situations (historisation). */
     @Transactional
     public CampagneVue changerPhase(int exercice, String phase) {
-        if (!peutChangerPhase()) throw ApiException.interdit("Seuls le CPROG et l'administrateur fonctionnel changent la phase de la campagne");
+        if (!peutChangerPhase()) throw ApiException.interdit("Seules la DGB / DPB et l'administration fonctionnelle changent la phase de la campagne");
         if (!PHASES.contains(phase)) throw ApiException.invalide("Phase inconnue : " + phase);
         CampagneCmr c = campagne(exercice);
         String avant = c.getPhase();
@@ -128,7 +129,8 @@ public class CmrService {
 
     // ================================================================ synthèse ministère (E-02)
 
-    public record EtatVue(String etat, String motif, OffsetDateTime soumisLe, OffsetDateTime valideLe) {}
+    /** prochaineEtape : étape à franchir et son acteur (« Contrôler (cohérence AE / CP) (CPROG) »), null en brouillon ou validé. */
+    public record EtatVue(String etat, String motif, OffsetDateTime soumisLe, OffsetDateTime valideLe, String prochaineEtape) {}
     public record SyntheseAction(UUID id, String code, String libelle, String objectifSpecifique, int nbIndicateurs,
                                  int nbCiblesCompletes, int nbComplementsComplets, EtatVue cibles, EtatVue complements) {}
     public record SyntheseProgramme(UUID id, String code, String libelle, int nbActions, int nbIndicateurs,
@@ -172,8 +174,8 @@ public class CmrService {
         return c.getValeurReference() != null && c.getCibleN1() != null && c.getCibleN2() != null && c.getCibleN3() != null;
     }
 
-    private static EtatVue etatVue(EtatSaisiePerf e) {
-        return new EtatVue(e.getEtat(), e.getMotif(), e.getSoumisLe(), e.getValideLe());
+    static EtatVue etatVue(EtatSaisiePerf e) {
+        return new EtatVue(e.getEtat(), e.getMotif(), e.getSoumisLe(), e.getValideLe(), WorkflowSaisiePerf.prochaineEtape(e.getObjet(), e.getEtat()));
     }
 
     // ================================================================ CMR d'un programme, par action (E-03)
@@ -183,8 +185,13 @@ public class CmrService {
     public record IndicateurCmr(UUID id, String code, String libelle, String format, String unite, String sensSouhaite,
                                 String periodiciteMesure, BigDecimal poids, CibleVue cible, Map<String, String> complements) {}
     public record ResultatCmr(UUID id, String code, String libelle, List<IndicateurCmr> indicateurs) {}
+    /**
+     * validerCibles / validerComplements : franchir l'étape en attente ; arbitrerCibles : le RPROG modifie les cibles retenues
+     * pendant l'arbitrage (état CONTROLE).
+     */
     public record DroitsAction(boolean saisirCibles, boolean proposerCibles, boolean saisirComplements,
-                               boolean validerCibles, boolean validerComplements, boolean retourner) {}
+                               boolean validerCibles, boolean validerComplements, boolean retourner,
+                               boolean soumettreCibles, boolean arbitrerCibles) {}
     public record ActionCmr(UUID id, String code, String libelle, String objectifSpecifiqueCode, String objectifSpecifique,
                             List<ResultatCmr> resultats, EtatVue cibles, EtatVue complements, DroitsAction droits,
                             List<sn.gar.credits.Credits> credits) {}
@@ -234,9 +241,11 @@ public class CmrService {
             ras.add(new ResultatCmr(r.getId(), r.getCode(), r.getLibelle(), li));
         }
         ObjectifPerf os = rattachements.findByActionId(a.getId()).map(x -> referentiel.objectif(x.getObjectifId())).orElse(null);
+        EtatSaisiePerf ec = workflow.etat(CIBLES, a.getId(), n, -1);
         DroitsAction d = new DroitsAction(hab.peut(a, Permission.SAISIR_CIBLES), hab.peut(a, Permission.PROPOSER_CIBLES),
-                hab.peut(a, Permission.SAISIR_COMPLEMENTS), workflow.peutValider(CIBLES, a), workflow.peutValider(COMPLEMENTS, a),
-                hab.peut(a, Permission.RETOURNER_PERF));
+                hab.peut(a, Permission.SAISIR_COMPLEMENTS), workflow.peutAvancer(CIBLES, a, ec.getEtat()),
+                workflow.peutAvancer(COMPLEMENTS, a, n, -1), hab.peut(a, Permission.RETOURNER_PERF) || workflow.peutAvancer(CIBLES, a, ec.getEtat()),
+                workflow.peutSoumettre(CIBLES, a), CONTROLE.equals(ec.getEtat()) && hab.peut(a, Permission.ARBITRER_CIBLES));
         return new ActionCmr(a.getId(), a.getCode(), a.getLibelle(), os == null ? null : os.getCode(), os == null ? null : os.getLibelle(),
                 ras, etatVue(workflow.etat(CIBLES, a.getId(), n, -1)), etatVue(workflow.etat(COMPLEMENTS, a.getId(), n, -1)), d,
                 new ArrayList<>(execution.credits(a, annees).values()));
@@ -261,7 +270,9 @@ public class CmrService {
     public record ComplementForm(UUID indicateurId, String type, String texte) {}
 
     /**
-     * Le RPROG (ou la CEP) saisit les cibles ; le RACTION y dépose des propositions (PO-PERF-05) que le RPROG reprend.
+     * PO-PERF-05 : le RACTION dépose des pré-cibles (propositions) et les soumet ; le CPROG contrôle leur cohérence avec
+     * les AE / CP ; le RPROG arbitre en arrêtant les cibles retenues (modifiables pendant l'arbitrage, état CONTROLE) ;
+     * la DGB / DPB entérine. La CEP ou le RPROG peuvent aussi préparer directement les cibles en brouillon.
      */
     @Transactional
     public void enregistrerCibles(UUID actionId, Integer exercice, List<CibleForm> lignes) {
@@ -271,10 +282,17 @@ public class CmrService {
         boolean titulaire = hab.peut(a, Permission.SAISIR_CIBLES);
         if (!titulaire && !hab.peut(a, Permission.PROPOSER_CIBLES))
             throw ApiException.interdit("Votre profil ne permet pas de saisir les cibles de cette action");
-        if (titulaire) workflow.avantSaisie(CIBLES, a.getId(), c.getExercice(), -1, "VERSION_ACTUALISEE".equals(c.getPhase()));
-        else {
-            EtatSaisiePerf e = workflow.etat(CIBLES, a.getId(), c.getExercice(), -1);
-            if (!BROUILLON.equals(e.getEtat())) throw ApiException.conflit("Les cibles sont soumises ou validées : les propositions sont closes");
+        EtatSaisiePerf etat = workflow.etat(CIBLES, a.getId(), c.getExercice(), -1);
+        boolean arbitrage = titulaire && CONTROLE.equals(etat.getEtat()) && hab.peut(a, Permission.ARBITRER_CIBLES);
+        if (arbitrage) {
+            // L'arbitrage ne change ni l'état ni l'auteur des propositions.
+            hab.exigerAutreQueValideurPrecedent(etat.getValidePar());
+        } else if (titulaire) {
+            workflow.avantSaisie(CIBLES, a.getId(), c.getExercice(), -1, "VERSION_ACTUALISEE".equals(c.getPhase()));
+        } else {
+            if (!BROUILLON.equals(etat.getEtat()))
+                throw ApiException.conflit("Les cibles sont en cours de validation ou validées : les propositions sont closes");
+            workflow.avantSaisie(CIBLES, a.getId(), c.getExercice(), -1, false);
         }
         Set<UUID> autorises = new HashSet<>(referentiel.indicateursAction(a.getId(), c.getExercice() + 1).stream().map(Indicateur::getId).toList());
         for (CibleForm f : lignes) {
@@ -299,7 +317,7 @@ public class CmrService {
             x.setModifieLe(OffsetDateTime.now());
             cibles.save(x);
         }
-        audit.tracer(titulaire ? "CIBLES_SAISIES" : "CIBLES_PROPOSEES", "ACTION", a.getId(),
+        audit.tracer(arbitrage ? "CIBLES_ARBITREES" : titulaire ? "CIBLES_SAISIES" : "CIBLES_PROPOSEES", "ACTION", a.getId(),
                 a.getCode() + " campagne " + c.getExercice() + " : " + lignes.size() + " indicateur(s)");
     }
 
@@ -337,11 +355,13 @@ public class CmrService {
             if (inds.isEmpty()) throw ApiException.invalide("L'action n'a aucun indicateur actif");
             List<String> manquants = new ArrayList<>();
             if (CIBLES.equals(objet)) {
-                Map<UUID, Cible> cb = new HashMap<>();
-                cibles.findByIndicateurIdInAndCampagne(inds.stream().map(Indicateur::getId).toList(), c.getExercice())
-                        .forEach(x -> cb.put(x.getIndicateurId(), x));
-                for (Indicateur i : inds) if (cb.get(i.getId()) == null || !complete(cb.get(i.getId()))) manquants.add(i.getCode());
-                if (!manquants.isEmpty()) throw ApiException.invalide("Cible manquante (référence, N+1, N+2 ou N+3) : " + String.join(", ", manquants));
+                Map<UUID, Cible> cb = cibles(inds, c.getExercice());
+                // Soumission : pré-cibles du RACTION ou cibles préparées, complètes pour chaque indicateur.
+                for (Indicateur i : inds) {
+                    Cible x = cb.get(i.getId());
+                    if (x == null || !(complete(x) || propositionsCompletes(x))) manquants.add(i.getCode());
+                }
+                if (!manquants.isEmpty()) throw ApiException.invalide("Cible ou proposition manquante (N+1, N+2 et N+3) : " + String.join(", ", manquants));
             } else {
                 Map<UUID, Long> n = new HashMap<>();
                 complements.findByIndicateurIdInAndExercice(inds.stream().map(Indicateur::getId).toList(), c.getExercice())
@@ -350,7 +370,27 @@ public class CmrService {
                 if (!manquants.isEmpty())
                     throw ApiException.invalide("Compléments incomplets (axe du PND, mode de calcul, méthode et source de collecte au minimum) : " + String.join(", ", manquants));
             }
+        }, (e, etape) -> {
+            // Arbitrage : le RPROG doit avoir arrêté les cibles retenues (référence, N+1 à N+3) de chaque indicateur.
+            if (CIBLES.equals(objet) && ARBITRE.equals(etape.vers())) {
+                List<Indicateur> inds = referentiel.indicateursAction(a.getId(), c.getExercice() + 1);
+                Map<UUID, Cible> cb = cibles(inds, c.getExercice());
+                List<String> manquants = new ArrayList<>();
+                for (Indicateur i : inds) if (cb.get(i.getId()) == null || !complete(cb.get(i.getId()))) manquants.add(i.getCode());
+                if (!manquants.isEmpty())
+                    throw ApiException.invalide("Arbitrage incomplet : cibles retenues à arrêter (référence, N+1, N+2, N+3) pour " + String.join(", ", manquants));
+            }
         }));
+    }
+
+    private Map<UUID, Cible> cibles(List<Indicateur> inds, int campagne) {
+        Map<UUID, Cible> cb = new HashMap<>();
+        cibles.findByIndicateurIdInAndCampagne(inds.stream().map(Indicateur::getId).toList(), campagne).forEach(x -> cb.put(x.getIndicateurId(), x));
+        return cb;
+    }
+
+    private static boolean propositionsCompletes(Cible c) {
+        return c.getPropositionN1() != null && c.getPropositionN2() != null && c.getPropositionN3() != null;
     }
 
     private Noeud action(UUID id) {

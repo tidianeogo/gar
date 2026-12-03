@@ -58,7 +58,7 @@ public class DemoPerformance {
     /** À appeler dans une transaction, dans le contexte de l'organisation de démonstration. */
     public void peupler() {
         an = LocalDate.now().getYear();
-        UUID rprog = u("rprog"), cprog = u("cprog"), raction = u("raction");
+        UUID rprog = u("rprog"), cprog = u("cprog"), raction = u("raction"), dpb = u("dpb");
 
         // ---------------------------------------------------------------- objectifs
         ObjectifPerf og1 = objectif("OG-01", "GENERAL", "Faire du numérique un levier de croissance inclusive et de modernisation de l'État", null, null, cprog);
@@ -101,12 +101,13 @@ public class DemoPerformance {
         campagne(an, "VERSION_INITIALE");
         parAction.forEach((code, inds) -> {
             Noeud a = n(code);
-            etat(WorkflowSaisiePerf.CIBLES, a, an - 1, -1, VALIDE, rprog, cprog);
+            etat(WorkflowSaisiePerf.CIBLES, a, an - 1, -1, VALIDE, raction, dpb);   // entérinées par la DGB / DPB
             etat(WorkflowSaisiePerf.COMPLEMENTS, a, an - 1, -1, VALIDE, raction, rprog);
         });
 
         // ---------------------------------------------------------------- campagne N : saisie en cours sur le programme 1
-        etat(WorkflowSaisiePerf.CIBLES, n("1.1"), an, -1, SOUMIS, rprog, null);
+        // 1.1 : pré-cibles du RACTION contrôlées par le CPROG, en attente d'arbitrage du RPROG
+        etat(WorkflowSaisiePerf.CIBLES, n("1.1"), an, -1, CONTROLE, raction, cprog);
         etat(WorkflowSaisiePerf.COMPLEMENTS, n("1.1"), an, -1, VALIDE, raction, rprog);
         etat(WorkflowSaisiePerf.COMPLEMENTS, n("1.2"), an, -1, SOUMIS, raction, null);
 
@@ -117,7 +118,7 @@ public class DemoPerformance {
             for (int v = 0; v <= 2; v++) etat(WorkflowSaisiePerf.SUIVI, a, an, v, VALIDE, raction, rprog);
             budget(a);
         });
-        etat(WorkflowSaisiePerf.SUIVI, n("1.2"), an, 3, SOUMIS, raction, null);
+        etat(WorkflowSaisiePerf.SUIVI, n("1.2"), an, 3, SOUMIS, raction, null);   // en attente du contrôle du CPROG
         etat(WorkflowSaisiePerf.SUIVI, n("1.1"), an, 3, BROUILLON, raction, null);
     }
 
@@ -289,7 +290,7 @@ public class DemoPerformance {
         e.setAuteurId(auteur);
         e.setModifieLe(OffsetDateTime.now().minusDays(20));
         if (!BROUILLON.equals(etat)) e.setSoumisLe(OffsetDateTime.now().minusDays(10));
-        if (VALIDE.equals(etat)) { e.setValidePar(validateur); e.setValideLe(OffsetDateTime.now().minusDays(5)); }
+        if (validateur != null) { e.setValidePar(validateur); e.setValideLe(OffsetDateTime.now().minusDays(5)); }
         etats.save(e);
     }
 

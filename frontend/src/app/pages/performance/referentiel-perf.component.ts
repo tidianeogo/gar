@@ -30,9 +30,16 @@ interface Formulaire {
       </div>
       <div class="actions">
         <label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" style="width:auto" [(ngModel)]="voirObsoletes"> Voir les obsolètes</label>
-        @if (ref()?.droitsMinistere?.ecrire) { <button class="btn" (click)="nouvelObjectif('GENERAL')">Objectif général</button> }
+        @if (ref()?.verrou?.peutModifier) {
+          <button class="btn secondaire" (click)="basculerVerrou()">{{ ref()!.verrou.verrouille ? 'Déverrouiller' : 'Verrouiller' }} le référentiel {{ ref()!.verrou.exercice }}</button>
+        }
+        @if (ref()?.droitsMinistere?.ecrire && !ref()?.verrou?.verrouille) { <button class="btn" (click)="nouvelObjectif('GENERAL')">Objectif général</button> }
       </div>
     </div>
+    @if (ref()?.verrou?.verrouille) {
+      <div class="message">Référentiel {{ ref()!.verrou.exercice }} verrouillé par la DGB / DPB : aucune création ni modification d'élément publié en cours d'exercice.</div>
+    }
+    <p class="petit discret">Circuit : saisie (CPROG, RACTION, CEP, CG) › validation sectorielle (RPROG du programme ou DAGE) › validation centrale et publication (DGB / DPB).</p>
     @if (message()) { <div class="message succes">{{ message() }}</div> }
     @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
 
@@ -105,12 +112,13 @@ interface Formulaire {
       <span class="pastille" [class]="e.statut === 'OBSOLETE' ? 'OBSOLETE' : e.etat">{{ e.statut === 'OBSOLETE' ? 'Obsolète après ' + e.anneeFinValidite : (e.etat | libelle) }}</span>
       <span class="outils">
         @if (e.statut !== 'OBSOLETE') {
-          @if (e.droits.ecrire && e.etat !== 'SOUMIS') { <button class="btn petit lien" (click)="editer(type, e)">Éditer</button> }
+          @if (e.droits.ecrire && (e.etat === 'BROUILLON' || e.etat === 'VALIDE')) { <button class="btn petit lien" (click)="editer(type, e)">Éditer</button> }
           @if (e.droits.ecrire && e.etat === 'BROUILLON') { <button class="btn petit secondaire" (click)="transition(type, e, 'soumettre')">Soumettre</button> }
-          @if (e.droits.valider && e.etat === 'SOUMIS') {
-            <button class="btn petit ok" (click)="transition(type, e, 'valider')">Valider</button>
+          @if (e.droits.valider && e.prochaineEtape) {
+            <button class="btn petit ok" (click)="transition(type, e, 'valider')" [title]="e.prochaineEtape">{{ e.etat === 'SOUMIS' ? 'Valider (sectoriel)' : 'Valider et publier' }}</button>
             <button class="btn petit secondaire" (click)="avecMotif(type, e, 'rejeter')">Rejeter</button>
           }
+          @if (e.prochaineEtape && !e.droits.valider) { <small class="discret">{{ e.prochaineEtape }}</small> }
           @if (e.droits.retourner && !e.droits.valider && e.etat !== 'BROUILLON') { <button class="btn petit secondaire" (click)="avecMotif(type, e, 'retourner')">Retour pour correction</button> }
           @if (type === 'resultats' && e.droits.ecrire) { <button class="btn petit lien" (click)="nouvelIndicateur(e)">+ Indicateur</button> }
           @if (e.droits.ecrire) { <button class="btn petit lien" (click)="obsolete(type, e)">Rendre obsolète</button> }
@@ -216,6 +224,15 @@ export class ReferentielPerfComponent {
     this.api.perfTransition(type, e.id, action, corps).subscribe({
       next: () => this.ok(`${e.code} : ${({ soumettre: 'soumis', valider: 'validé', rejeter: 'rejeté', retourner: 'renvoyé pour correction', obsolete: 'rendu obsolète', reactiver: 'réactivé' } as any)[action]}`),
       error: x => this.erreur.set(messageErreur(x))
+    });
+  }
+
+  basculerVerrou() {
+    const v = this.ref()!.verrou;
+    const motif = v.verrouille ? prompt('Motif du déverrouillage (LFR, correction…)') : undefined;
+    if (v.verrouille && !motif) return;
+    this.api.perfVerrou(!v.verrouille, motif ?? undefined).subscribe({
+      next: () => this.ok(v.verrouille ? 'Référentiel déverrouillé' : 'Référentiel verrouillé'), error: x => this.erreur.set(messageErreur(x))
     });
   }
 

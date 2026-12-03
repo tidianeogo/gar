@@ -27,6 +27,7 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
         <select [ngModel]="version()" (ngModelChange)="version.set($event); charger()" style="width:auto">
           @for (v of versions()?.versions ?? []; track v.numero) { <option [ngValue]="v.numero">{{ v.libelle }}{{ v.statut === 'CLOTUREE' ? ' (clôturée)' : '' }}</option> }
         </select>
+        @if (versions()?.peutCloturer) { <button class="btn secondaire" (click)="cloturerVersion()">Clôturer la version courante</button> }
         @if (versions()?.peutOuvrir) { <button class="btn secondaire" (click)="ouvrirVersion()">Ouvrir {{ versions()!.prochaine }}</button> }
       </div>
     </div>
@@ -117,8 +118,9 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
             <button class="btn secondaire" (click)="enregistrer(a)">Enregistrer</button>
             <button class="btn" (click)="enregistrer(a, true)">Enregistrer et soumettre</button>
           }
-          @if (a.peutValider && a.etat?.etat === 'SOUMIS') {
-            <button class="btn ok" (click)="transition(a, 'valider')">Valider</button>
+          @if (a.etat?.prochaineEtape && !a.peutValider) { <span class="petit discret">Étape en attente : {{ a.etat!.prochaineEtape }}</span> }
+          @if (a.peutValider && a.etat?.prochaineEtape) {
+            <button class="btn ok" (click)="transition(a, 'valider')">{{ a.etat!.prochaineEtape }}</button>
             <button class="btn secondaire" (click)="motif(a, 'rejeter')">Rejeter</button>
           }
           @if (a.peutRetourner && a.etat && a.etat.etat !== 'BROUILLON') { <button class="btn lien" (click)="motif(a, 'retourner')">Retour pour correction</button> }
@@ -218,6 +220,14 @@ export class SuiviPerfComponent {
   motif(a: ActionSuivi, quoi: string) {
     const m = prompt(quoi === 'rejeter' ? 'Motif du rejet' : 'Motif du retour pour correction');
     if (m) this.transition(a, quoi, m);
+  }
+
+  cloturerVersion() {
+    if (!confirm('Clôturer la version courante ? Elle sera historisée et passera en lecture seule pour tout le ministère.')) return;
+    this.api.perfCloturerVersion(this.exercice()).subscribe({
+      next: r => { this.avertissements.set(r.avertissements); this.ok(`${r.version.libelle} clôturée`); this.chargerVersions(); },
+      error: e => this.erreur.set(messageErreur(e))
+    });
   }
 
   ouvrirVersion() {

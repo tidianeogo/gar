@@ -72,7 +72,7 @@ public class SuiviPerfService {
     // ================================================================ versions (UC-PERF-06)
 
     public record VersionVue(int exercice, int numero, String libelle, String statut, OffsetDateTime ouverteLe, OffsetDateTime clotureeLe) {}
-    public record Versions(int exercice, List<VersionVue> versions, Integer courante, boolean peutOuvrir, String prochaine) {}
+    public record Versions(int exercice, List<VersionVue> versions, Integer courante, boolean peutOuvrir, String prochaine, boolean peutCloturer) {}
 
     public static String libelleVersion(int numero) {
         return numero == 0 ? "V0 · répartition du prévisionnel (janvier)" : "V" + numero + " · fin du " + (numero == 1 ? "1er" : numero + "e") + " trimestre";
@@ -84,15 +84,17 @@ public class SuiviPerfService {
         List<VersionVue> l = versions.findByExerciceOrderByNumeroAsc(e).stream().map(SuiviPerfService::vue).toList();
         Integer cour = l.isEmpty() ? null : l.get(l.size() - 1).numero();
         String prochaine = cour == null ? "V0" : cour < 4 ? "V" + (cour + 1) : null;
-        return new Versions(e, l, cour, peutOuvrir() && prochaine != null, prochaine);
+        boolean ouverte = !l.isEmpty() && "OUVERTE".equals(l.get(l.size() - 1).statut());
+        return new Versions(e, l, cour, peutOuvrir() && prochaine != null, prochaine, peutOuvrir() && ouverte);
     }
 
     private static VersionVue vue(VersionSuivi v) {
         return new VersionVue(v.getExercice(), v.getNumero(), libelleVersion(v.getNumero()), v.getStatut(), v.getOuverteLe(), v.getClotureeLe());
     }
 
+    /** PO-PERF-06 : la DGB / DPB ouvre et clôture les versions officielles, synchronisées pour tout le ministère. */
     private boolean peutOuvrir() {
-        return hab.peutGlobal(Permission.VALIDER_CADRE) || courant.rolesRealm().contains("ADMIN_FONCTIONNEL");
+        return hab.peutGlobal(Permission.OUVRIR_VERSION_SUIVI);
     }
 
     public record Ouverture(VersionVue version, List<String> avertissements) {}
@@ -103,7 +105,7 @@ public class SuiviPerfService {
      */
     @Transactional
     public Ouverture ouvrirVersionSuivante(Integer exercice) {
-        if (!peutOuvrir()) throw ApiException.interdit("Le passage au trimestre suivant est déclenché par le CPROG ou l'administrateur fonctionnel (PO-PERF-06)");
+        if (!peutOuvrir()) throw ApiException.interdit("Les versions officielles de suivi sont ouvertes et clôturées par la DGB / DPB (PO-PERF-06)");
         int e = exercice != null ? exercice : LocalDate.now().getYear();
         List<VersionSuivi> l = versions.findByExerciceOrderByNumeroAsc(e);
         int numero = l.isEmpty() ? 0 : l.get(l.size() - 1).getNumero() + 1;
@@ -117,15 +119,7 @@ public class SuiviPerfService {
             if (execution.periode(e, numero).isEmpty())
                 throw ApiException.conflit("Période " + e + "-T" + numero + " absente : données d'exécution du trimestre indisponibles");
             VersionSuivi prec = l.get(l.size() - 1);
-            for (Noeud a : actions()) {
-                EtatSaisiePerf s = workflow.etat(SUIVI, a.getId(), e, prec.getNumero());
-                if (!referentiel.indicateursAction(a.getId(), e).isEmpty() && !VALIDE.equals(s.getEtat()))
-                    avert.add(a.getCode() + " : suivi V" + prec.getNumero() + " non validé (" + s.getEtat() + ")");
-            }
-            instantane(e, prec.getNumero());
-            prec.setStatut("CLOTUREE");
-            prec.setClotureeLe(OffsetDateTime.now());
-            versions.save(prec);
+            if (estCourante(prec)) avert.addAll(cloturer(prec));
         }
         VersionSuivi v = new VersionSuivi();
         v.setExercice(e);
@@ -134,6 +128,35 @@ public class SuiviPerfService {
         audit.tracer("SUIVI_VERSION_OUVERTE", "VERSION_SUIVI", v.getId(), "Exercice " + e + " : V" + numero
                 + (avert.isEmpty() ? "" : " ; " + avert.size() + " avertissement(s)"));
         return new Ouverture(vue(v), avert);
+    }
+
+    /** Clôture de la version courante sans ouvrir la suivante (fin d'exercice après V4, arrêté de la DGB). */
+    @Transactional
+    public Ouverture cloturerVersion(Integer exercice) {
+        if (!peutOuvrir()) throw ApiException.interdit("Les versions officielles de suivi sont ouvertes et clôturées par la DGB / DPB (PO-PERF-06)");
+        int e = exercice != null ? exercice : LocalDate.now().getYear();
+        List<VersionSuivi> l = versions.findByExerciceOrderByNumeroAsc(e);
+        if (l.isEmpty() || !estCourante(l.get(l.size() - 1))) throw ApiException.conflit("Aucune version ouverte pour l'exercice " + e);
+        VersionSuivi v = l.get(l.size() - 1);
+        List<String> avert = cloturer(v);
+        audit.tracer("SUIVI_VERSION_CLOTUREE", "VERSION_SUIVI", v.getId(), "Exercice " + e + " : V" + v.getNumero()
+                + (avert.isEmpty() ? "" : " ; " + avert.size() + " avertissement(s)"));
+        return new Ouverture(vue(v), avert);
+    }
+
+    /** Historise la version (instantané), la fige en lecture seule et signale les actions non validées. */
+    private List<String> cloturer(VersionSuivi v) {
+        List<String> avert = new ArrayList<>();
+        for (Noeud a : actions()) {
+            EtatSaisiePerf s = workflow.etat(SUIVI, a.getId(), v.getExercice(), v.getNumero());
+            if (!referentiel.indicateursAction(a.getId(), v.getExercice()).isEmpty() && !VALIDE.equals(s.getEtat()))
+                avert.add(a.getCode() + " : suivi V" + v.getNumero() + " non validé (" + s.getEtat() + ")");
+        }
+        instantane(v.getExercice(), v.getNumero());
+        v.setStatut("CLOTUREE");
+        v.setClotureeLe(OffsetDateTime.now());
+        versions.save(v);
+        return avert;
     }
 
     private void instantane(int exercice, int numero) {
@@ -262,8 +285,9 @@ public class SuiviPerfService {
         }
         Appreciation app = k >= 1 ? apprecier(li, k, cr, budget.get(k - 1), execution.execution(a, e, k)) : null;
         return new ActionSuivi(a.getId(), a.getCode(), a.getLibelle(), li, cr, budget, app,
-                etat == null ? null : new CmrService.EtatVue(etat.getEtat(), etat.getMotif(), etat.getSoumisLe(), etat.getValideLe()),
-                peutSaisir, v != null && workflow.peutValider(SUIVI, a), v != null && hab.peut(a, Permission.RETOURNER_PERF));
+                etat == null ? null : CmrService.etatVue(etat),
+                peutSaisir, etat != null && workflow.peutAvancer(SUIVI, a, etat.getEtat()),
+                etat != null && (hab.peut(a, Permission.RETOURNER_PERF) || workflow.peutAvancer(SUIVI, a, etat.getEtat())));
     }
 
     private static BigDecimal dernierRealise(Map<Integer, SuiviIndicateur> m, int k) {

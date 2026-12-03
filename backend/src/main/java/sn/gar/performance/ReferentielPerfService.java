@@ -32,23 +32,28 @@ public class ReferentielPerfService {
     private final NoeudRepository noeuds;
     private final HabilitationsPerf hab;
     private final AuditService audit;
+    private final VerrouReferentielRepository verrous;
 
     public ReferentielPerfService(ObjectifPerfRepository objectifs, ActionObjectifRepository rattachements,
                                   ResultatAttenduRepository resultats, IndicateurRepository indicateurs,
-                                  NoeudRepository noeuds, HabilitationsPerf hab, AuditService audit) {
+                                  NoeudRepository noeuds, HabilitationsPerf hab, AuditService audit,
+                                  VerrouReferentielRepository verrous) {
         this.objectifs = objectifs; this.rattachements = rattachements; this.resultats = resultats;
-        this.indicateurs = indicateurs; this.noeuds = noeuds; this.hab = hab; this.audit = audit;
+        this.indicateurs = indicateurs; this.noeuds = noeuds; this.hab = hab; this.audit = audit; this.verrous = verrous;
     }
 
     // ================================================================ vues
 
+    /** valider : franchir l'étape en attente de l'élément (validation sectorielle ou centrale). */
     public record Droits(boolean ecrire, boolean valider, boolean retourner) {}
     public record ElementVue(UUID id, String type, String code, String libelle, String statut, Integer anneeFinValidite,
-                             String etat, String motif, UUID parentId, Droits droits, Map<String, Object> details) {}
+                             String etat, String motif, UUID parentId, Droits droits, Map<String, Object> details,
+                             String prochaineEtape) {}
+    public record VerrouVue(int exercice, boolean verrouille, String motif, OffsetDateTime modifieLe, boolean peutModifier) {}
     public record ProgrammeVue(UUID id, String code, String libelle, List<ActionVue> actions, Droits droits) {}
     public record ActionVue(UUID id, String code, String libelle, UUID objectifSpecifiqueId) {}
     public record Referentiel(List<ProgrammeVue> programmes, List<ElementVue> objectifs, List<ElementVue> resultats,
-                              List<ElementVue> indicateurs, Droits droitsMinistere) {}
+                              List<ElementVue> indicateurs, Droits droitsMinistere, VerrouVue verrou) {}
 
     @Transactional(readOnly = true)
     public Referentiel lire() {
@@ -78,14 +83,58 @@ public class ReferentielPerfService {
         List<ElementVue> res = ras.stream().map(this::vue).toList();
         List<ElementVue> ind = indicateurs.findByResultatAttenduIdInOrderByCodeAsc(raParId.keySet()).stream()
                 .map(i -> vue(i, raParId.get(i.getResultatAttenduId()))).toList();
-        Droits m = new Droits(hab.peutGlobal(Permission.ECRIRE_REFERENTIEL), hab.peutGlobal(Permission.VALIDER_CADRE),
-                hab.peutGlobal(Permission.RETOURNER_PERF));
-        return new Referentiel(progs, obj, res, ind, m);
+        Droits m = new Droits(hab.peutGlobal(Permission.ECRIRE_REFERENTIEL), false, hab.peutGlobal(Permission.RETOURNER_PERF));
+        return new Referentiel(progs, obj, res, ind, m, verrou(exerciceCourant()));
     }
 
     private Droits droits(Noeud n) {
-        return new Droits(hab.peut(n, Permission.ECRIRE_REFERENTIEL), hab.peut(n, Permission.VALIDER_CADRE),
-                hab.peut(n, Permission.RETOURNER_PERF));
+        return new Droits(hab.peut(n, Permission.ECRIRE_REFERENTIEL), false, hab.peut(n, Permission.RETOURNER_PERF));
+    }
+
+    /** Droits sur un élément : la validation dépend de l'étape en attente (RPROG / DAGE puis DGB / DPB). */
+    private Droits droits(Noeud n, ElementReferentiel e) {
+        boolean avancer = Circuit.REFERENTIEL.etape(e.getEtat()).map(x -> hab.peut(n, x.permission())).orElse(false);
+        return new Droits(hab.peut(n, Permission.ECRIRE_REFERENTIEL), avancer, hab.peut(n, Permission.RETOURNER_PERF) || avancer);
+    }
+
+    private static String prochaine(ElementReferentiel e) {
+        return Circuit.REFERENTIEL.etape(e.getEtat()).map(x -> x.libelle() + " (" + x.acteur() + ")").orElse(null);
+    }
+
+    // ================================================================ verrouillage (PO-PERF-01/02)
+
+    private static int exerciceCourant() { return java.time.LocalDate.now().getYear(); }
+
+    public VerrouVue verrou(int exercice) {
+        VerrouReferentiel v = verrous.findByExercice(exercice).orElse(null);
+        return new VerrouVue(exercice, v != null && v.isVerrouille(), v == null ? null : v.getMotif(),
+                v == null ? null : v.getModifieLe(), hab.peutGlobal(Permission.VALIDER_CENTRAL));
+    }
+
+    /** La DGB / DPB verrouille (ou déverrouille, motif requis) le référentiel d'un exercice. */
+    @Transactional
+    public VerrouVue verrouiller(int exercice, boolean verrouille, String motif) {
+        hab.exiger(null, Permission.VALIDER_CENTRAL, "verrouiller le référentiel (DGB / DPB)");
+        if (!verrouille && (motif == null || motif.isBlank())) throw ApiException.invalide("Motif du déverrouillage requis");
+        VerrouReferentiel v = verrous.findByExercice(exercice).orElseGet(() -> {
+            VerrouReferentiel n = new VerrouReferentiel();
+            n.setExercice(exercice);
+            return n;
+        });
+        v.setVerrouille(verrouille);
+        v.setMotif(motif == null || motif.isBlank() ? null : motif.trim());
+        v.setModifiePar(hab.moi());
+        v.setModifieLe(OffsetDateTime.now());
+        verrous.save(v);
+        audit.tracer(verrouille ? "REFERENTIEL_VERROUILLE" : "REFERENTIEL_DEVERROUILLE", "REFERENTIEL", null,
+                "Exercice " + exercice + (v.getMotif() != null ? " ; motif : " + v.getMotif() : ""));
+        return verrou(exercice);
+    }
+
+    private void exigerNonVerrouille(String quoi) {
+        if (verrous.findByExercice(exerciceCourant()).map(VerrouReferentiel::isVerrouille).orElse(false))
+            throw ApiException.conflit("Référentiel " + exerciceCourant() + " verrouillé par la DGB / DPB : impossible de " + quoi
+                    + " en cours d'exercice (déverrouillage motivé requis)");
     }
 
     private ElementVue vue(ObjectifPerf o) {
@@ -95,13 +144,13 @@ public class ReferentielPerfService {
         d.put("objectifGeneralId", o.getObjectifGeneralId());
         d.put("actions", rattachements.findByObjectifId(o.getId()).stream().map(ActionObjectif::getActionId).toList());
         return new ElementVue(o.getId(), o.getType(), o.getCode(), o.getLibelle(), o.getStatut(), o.getAnneeFinValidite(),
-                o.getEtat(), o.getMotif(), "SPECIFIQUE".equals(o.getType()) ? o.getObjectifGeneralId() : null, droits(p), d);
+                o.getEtat(), o.getMotif(), "SPECIFIQUE".equals(o.getType()) ? o.getObjectifGeneralId() : null, droits(p, o), d, prochaine(o));
     }
 
     private ElementVue vue(ResultatAttendu r) {
         Noeud a = noeuds.findById(r.getActionId()).orElse(null);
         return new ElementVue(r.getId(), "RESULTAT", r.getCode(), r.getLibelle(), r.getStatut(), r.getAnneeFinValidite(),
-                r.getEtat(), r.getMotif(), r.getActionId(), droits(a), Map.of());
+                r.getEtat(), r.getMotif(), r.getActionId(), droits(a, r), Map.of(), prochaine(r));
     }
 
     private ElementVue vue(Indicateur i, ResultatAttendu r) {
@@ -115,7 +164,7 @@ public class ReferentielPerfService {
         d.put("poids", i.getPoids());
         d.put("actionId", r == null ? null : r.getActionId());
         return new ElementVue(i.getId(), "INDICATEUR", i.getCode(), i.getLibelle(), i.getStatut(), i.getAnneeFinValidite(),
-                i.getEtat(), i.getMotif(), i.getResultatAttenduId(), droits(a), d);
+                i.getEtat(), i.getMotif(), i.getResultatAttenduId(), droits(a, i), d, prochaine(i));
     }
 
     // ================================================================ écriture
@@ -127,6 +176,7 @@ public class ReferentielPerfService {
 
     @Transactional
     public ObjectifPerf creerObjectif(ObjectifForm f) {
+        exigerNonVerrouille("créer un objectif");
         ObjectifPerf o = new ObjectifPerf();
         o.setType("SPECIFIQUE".equals(f.type()) ? "SPECIFIQUE" : "GENERAL");
         appliquer(o, f);
@@ -187,6 +237,7 @@ public class ReferentielPerfService {
 
     @Transactional
     public ResultatAttendu creerResultat(ResultatForm f) {
+        exigerNonVerrouille("créer un résultat attendu");
         ResultatAttendu r = new ResultatAttendu();
         appliquer(r, f);
         r.setCode(codeLibre(f.code(), "RA-" + hab.noeud(r.getActionId()).getCode(), resultats::existsByCode));
@@ -217,6 +268,7 @@ public class ReferentielPerfService {
 
     @Transactional
     public Indicateur creerIndicateur(IndicateurForm f) {
+        exigerNonVerrouille("créer un indicateur");
         Indicateur i = new Indicateur();
         ResultatAttendu r = appliquer(i, f);
         i.setCode(codeLibre(f.code(), "IND-" + hab.noeud(r.getActionId()).getCode(), indicateurs::existsByCode));
@@ -261,9 +313,11 @@ public class ReferentielPerfService {
     /** Un élément soumis est figé ; un élément validé modifié repasse en brouillon et doit être revalidé. */
     private void avantModification(ElementReferentiel e, Noeud n) {
         hab.exiger(n, Permission.ECRIRE_REFERENTIEL, "modifier le référentiel");
-        if (SOUMIS.equals(e.getEtat())) throw ApiException.conflit("Élément soumis : il doit être validé ou renvoyé avant toute modification");
+        if (Circuit.REFERENTIEL.enCircuit(e.getEtat()))
+            throw ApiException.conflit("Élément en cours de validation : il doit être validé ou renvoyé avant toute modification");
         if ("OBSOLETE".equals(e.getStatut())) throw ApiException.conflit("Élément obsolète : il n'est plus modifiable");
         if (VALIDE.equals(e.getEtat())) {
+            exigerNonVerrouille("modifier un élément publié");
             e.setEtat(BROUILLON);
             e.setValidePar(null);
             e.setValideLe(null);
@@ -288,25 +342,34 @@ public class ReferentielPerfService {
                 e.setSoumisLe(OffsetDateTime.now());
                 e.setAuteurId(hab.moi());
                 e.setMotif(null);
+                e.setValidePar(null);
+                e.setValideLe(null);
             }
             case "valider", "rejeter" -> {
-                hab.exiger(n, Permission.VALIDER_CADRE, "valider le référentiel");
-                hab.exigerEtat(e.getEtat(), SOUMIS, "Seul un élément soumis peut être validé ou rejeté");
+                Circuit.Etape x = Circuit.REFERENTIEL.etape(e.getEtat()).orElseThrow(() -> ApiException.conflit(
+                        "Aucune étape de validation en attente (état " + e.getEtat() + ")"));
+                if (!hab.peut(n, x.permission()))
+                    throw ApiException.interdit("L'étape « " + x.libelle() + " » revient à : " + x.acteur());
                 hab.exigerAutreQueAuteur(e.getAuteurId());
                 if ("valider".equals(action)) {
-                    e.setEtat(VALIDE);
+                    hab.exigerAutreQueValideurPrecedent(e.getValidePar());
+                    e.setEtat(x.vers());
                     e.setValidePar(hab.moi());
                     e.setValideLe(OffsetDateTime.now());
                 } else {
                     exigerMotif(f);
                     e.setEtat(BROUILLON);
                     e.setMotif(f.motif());
+                    e.setValidePar(null);
+                    e.setValideLe(null);
                 }
             }
             case "retourner" -> {
-                if (!hab.peut(n, Permission.RETOURNER_PERF) && !hab.peut(n, Permission.VALIDER_CADRE))
+                boolean avancer = Circuit.REFERENTIEL.etape(e.getEtat()).map(x -> hab.peut(n, x.permission())).orElse(false);
+                if (!hab.peut(n, Permission.RETOURNER_PERF) && !avancer)
                     throw ApiException.interdit("Votre profil ne permet pas de renvoyer pour correction");
                 if (BROUILLON.equals(e.getEtat())) throw ApiException.conflit("L'élément est déjà en brouillon");
+                if (VALIDE.equals(e.getEtat())) exigerNonVerrouille("renvoyer un élément publié");
                 exigerMotif(f);
                 e.setEtat(BROUILLON);
                 e.setMotif(f.motif());
@@ -314,6 +377,7 @@ public class ReferentielPerfService {
                 e.setValideLe(null);
             }
             case "obsolete" -> {
+                exigerNonVerrouille("rendre obsolète un élément");
                 hab.exiger(n, Permission.ECRIRE_REFERENTIEL, "rendre obsolète un élément du référentiel");
                 if (f == null || f.anneeFinValidite() == null) throw ApiException.invalide("Dernière année de validité requise");
                 e.setStatut("OBSOLETE");

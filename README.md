@@ -30,16 +30,16 @@ Sur l'écran de connexion, saisir le code d'organisation **demo**, puis un des c
 
 | Identifiant | Profil | Ce qu'il voit / fait |
 |---|---|---|
-| `cprog` | Coordonnateur des programmes (CPROG), aussi RPROG du programme 2 | Vue complète, validation finale du cadre de performance, phases de la campagne CMR |
-| `rprog` | Responsable du programme 1 (RPROG) | Référentiels et cibles du programme, validation RPROG du suivi |
-| `raction` | Responsable de l'action 1.2 (RACTION) | Propositions de cibles, compléments, suivi trimestriel ; validation de 2e niveau des déclarations |
+| `cprog` | Coordonnateur de programme (CPROG), aussi RPROG du programme 2 | Saisie du référentiel, contrôle AE/CP des cibles et contrôle du suivi |
+| `rprog` | Responsable du programme 1 (RPROG) | Validation sectorielle du référentiel, arbitrage des cibles, validation du suivi |
+| `raction` | Responsable des actions 1.1 et 1.2 (RACTION) | Référentiel de ses actions, pré-cibles, compléments, suivi trimestriel ; validation de 2e niveau des déclarations |
 | `ractivite` | Chef du service réseaux | Validation de 1er niveau des activités 1.1.x et 1.2.x |
 | `agent.physique` | Agent de suivi terrain | Saisie de l'avancement physique uniquement |
 | `agent.financier` | Comptable | Saisie des décaissements uniquement |
 | `cg` | Contrôle de gestion (CG) | Lecture de tout, référentiels, retour des saisies de performance, contestation |
 | `cep` | Cellule d'études et de planification (CEP) | Saisie des cibles, retour des saisies de performance |
-| `rfim` | RFIM / DAGE | Lecture de tout (exécution budgétaire) |
-| `dpb` | Direction de la programmation budgétaire (DPB) | Lecture de tout |
+| `rfim` | RFIM / DAGE | Validation sectorielle du référentiel ministériel, lecture de tout |
+| `dpb` | DGB / Direction de la programmation budgétaire (DPB) | Validation centrale et verrouillage du référentiel, entérinement des cibles, phases de campagne, ouverture et clôture des versions de suivi |
 | `bailleur` | Partenaire financier | Lecture seule sur son périmètre |
 | `admin.acces` | Administrateur des accès | Comptes, unités, affectations de rôles |
 | `admin.fonctionnel` | Administrateur fonctionnel | Règles de calcul, niveaux, modèles de phasage, périodes, audit |
@@ -116,6 +116,16 @@ performance n'en garde aucune copie : il les relit à chaque affichage via l'int
 (aujourd'hui les lignes budgétaires de GAR, demain l'API du micro-service Crédit), au niveau de l'action et consolidés
 au niveau du programme. Dans le CMR, ils s'affichent au-dessus des cibles, alignés sur les exercices N à N+3, en saisie
 comme en consultation. Dans le suivi, les contrôles PERF-02 et PERF-03 portent séparément sur les AE et les CP.
+
+## Circuits de validation (RACI)
+
+| Processus | Proposition / saisie | Contrôle / consolidation | Validation / décision |
+|---|---|---|---|
+| Référentiels CMR (PO-PERF-01/02) | CPROG, RACTION (et CEP, CG) | RPROG du programme ou DAGE : validation sectorielle | DGB / DPB : validation centrale, publication, verrouillage de l'exercice |
+| Cibles du PAP (PO-PERF-05) | RACTION : pré-cibles | CPROG : cohérence avec les AE / CP | RPROG : arbitrage (cibles retenues) › DGB / DPB : entérinement |
+| Suivi trimestriel (PO-PERF-06) | DGB / DPB : ouverture et clôture des versions ; RACTION : saisie | CPROG : complétude et écarts | RPROG : validation |
+
+Un acteur ne franchit jamais une étape sur sa propre saisie ni deux étapes consécutives du même circuit.
 
 ## Appréciation de la performance (ratios UEMOA)
 

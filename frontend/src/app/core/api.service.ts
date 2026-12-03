@@ -45,6 +45,7 @@ export class ApiService {
   // ---- cadre de performance
   perfTableauDeBord() { return this.http.get<M.TableauBordPerf>(this.u('/api/performance/tableau-de-bord')); }
   perfReferentiel() { return this.http.get<M.ReferentielPerf>(this.u('/api/performance/referentiel')); }
+  perfVerrou(verrouille: boolean, motif?: string) { return this.http.put<M.VerrouRef>(this.u('/api/performance/referentiel/verrou'), { verrouille, motif }); }
   perfCreer(type: 'objectifs' | 'resultats' | 'indicateurs', f: object) { return this.http.post<{ id: string; code: string }>(this.u(`/api/performance/${type}`), f); }
   perfModifier(type: 'objectifs' | 'resultats' | 'indicateurs', id: string, f: object) { return this.http.patch<void>(this.u(`/api/performance/${type}/${id}`), f); }
   perfTransition(type: string, id: string, action: string, f: object = {}) { return this.http.post<void>(this.u(`/api/performance/${type}/${id}/${action}`), f); }
@@ -56,6 +57,7 @@ export class ApiService {
   perfComplements(actionId: string, campagne: number, lignes: object[]) { return this.http.put<void>(this.u(`/api/performance/cmr/actions/${actionId}/complements`), lignes, { params: this.p({ campagne: String(campagne) }) }); }
   perfTransitionCmr(actionId: string, objet: string, quoi: string, campagne: number, motif?: string) { return this.http.post<M.EtatVue>(this.u(`/api/performance/cmr/actions/${actionId}/${objet}/${quoi}`), { motif }, { params: this.p({ campagne: String(campagne) }) }); }
   perfVersions(exercice?: number | null) { return this.http.get<M.Versions>(this.u('/api/performance/suivi/versions'), { params: this.p({ exercice: exercice?.toString() }) }); }
+  perfCloturerVersion(exercice: number) { return this.http.post<{ version: M.VersionVue; avertissements: string[] }>(this.u('/api/performance/suivi/versions/cloturer'), {}, { params: this.p({ exercice: String(exercice) }) }); }
   perfOuvrirVersion(exercice: number) { return this.http.post<{ version: M.VersionVue; avertissements: string[] }>(this.u('/api/performance/suivi/versions'), {}, { params: this.p({ exercice: String(exercice) }) }); }
   perfSuivi(programmeId: string, exercice?: number | null, version?: number | null) { return this.http.get<M.SuiviProgramme>(this.u(`/api/performance/suivi/programmes/${programmeId}`), { params: this.p({ exercice: exercice?.toString(), version: version?.toString() }) }); }
   perfSaisirSuivi(actionId: string, exercice: number, f: object) { return this.http.put<M.ActionSuivi>(this.u(`/api/performance/suivi/actions/${actionId}`), f, { params: this.p({ exercice: String(exercice) }) }); }

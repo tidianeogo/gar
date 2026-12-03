@@ -13,9 +13,9 @@ import java.util.function.Consumer;
 import static sn.gar.performance.HabilitationsPerf.*;
 
 /**
- * Circuit BROUILLON → SOUMIS → VALIDE des saisies d'une action (UC-PERF-09) : cibles et compléments
- * d'une campagne, suivi d'une version trimestrielle. Rejet et retour pour correction renvoient en brouillon.
- * Chaque transition est horodatée, attribuée et journalisée (PERF-14).
+ * Circuits de validation des saisies d'une action (UC-PERF-09, RACI PO-PERF-05 et 06) : cibles et compléments
+ * d'une campagne, suivi d'une version trimestrielle. Les étapes sont décrites par {@link Circuit} ; rejet et retour
+ * pour correction renvoient en brouillon. Chaque transition est horodatée, attribuée et journalisée (PERF-14).
  */
 @Component
 public class WorkflowSaisiePerf {
@@ -45,7 +45,8 @@ public class WorkflowSaisiePerf {
     /** Avant une saisie : seul un brouillon est modifiable ; une saisie validée modifiable repasse en brouillon. */
     public EtatSaisiePerf avantSaisie(String objet, UUID actionId, int exercice, int version, boolean rouvrirSiValide) {
         EtatSaisiePerf e = etat(objet, actionId, exercice, version);
-        if (SOUMIS.equals(e.getEtat())) throw ApiException.conflit("Saisie soumise : elle doit être validée ou renvoyée avant toute modification");
+        if (Circuit.de(objet).enCircuit(e.getEtat()))
+            throw ApiException.conflit("Saisie en cours de validation (" + e.getEtat() + ") : elle doit être validée ou renvoyée avant toute modification");
         if (VALIDE.equals(e.getEtat())) {
             if (!rouvrirSiValide) throw ApiException.conflit("Saisie validée : elle n'est plus modifiable");
             e.setEtat(BROUILLON);
@@ -57,56 +58,74 @@ public class WorkflowSaisiePerf {
         return etats.save(e);
     }
 
-    public record Regles(Permission saisir, Permission valider, Permission validerAussi) {}
-
-    public static Regles regles(String objet) {
-        return switch (objet) {
-            case CIBLES -> new Regles(Permission.SAISIR_CIBLES, Permission.VALIDER_CADRE, null);
-            case COMPLEMENTS -> new Regles(Permission.SAISIR_COMPLEMENTS, Permission.VALIDER_RPROG, Permission.VALIDER_CADRE);
-            case SUIVI -> new Regles(Permission.SAISIR_SUIVI_PERF, Permission.VALIDER_RPROG, Permission.VALIDER_CADRE);
-            default -> throw ApiException.invalide("Objet inconnu : " + objet);
-        };
+    /** Peut soumettre la saisie de cette action. */
+    public boolean peutSoumettre(String objet, Noeud action) {
+        return Circuit.de(objet).soumettre().stream().anyMatch(p -> hab.peut(action, p));
     }
 
-    public boolean peutValider(String objet, Noeud action) {
-        Regles r = regles(objet);
-        return hab.peut(action, r.valider()) || (r.validerAussi() != null && hab.peut(action, r.validerAussi()));
+    /** Détient la permission de l'étape à franchir depuis l'état courant. */
+    public boolean peutAvancer(String objet, Noeud action, String etat) {
+        return Circuit.de(objet).etape(etat).map(x -> hab.peut(action, x.permission())).orElse(false);
+    }
+
+    public boolean peutAvancer(String objet, Noeud action, int exercice, int version) {
+        return peutAvancer(objet, action, etat(objet, action.getId(), exercice, version).getEtat());
+    }
+
+    /** Libellé de l'étape à franchir (« Contrôler (CPROG) »…), ou null. */
+    public static String prochaineEtape(String objet, String etat) {
+        return Circuit.de(objet).etape(etat).map(x -> x.libelle() + " (" + x.acteur() + ")").orElse(null);
+    }
+
+    public EtatSaisiePerf transition(String objet, Noeud action, int exercice, int version, String quoi, String motif,
+                                     Consumer<EtatSaisiePerf> controleSoumission) {
+        return transition(objet, action, exercice, version, quoi, motif, controleSoumission, (e, x) -> {});
     }
 
     /**
      * @param controleSoumission contrôles bloquants exécutés avant le passage en SOUMIS
+     * @param controleEtape      contrôles bloquants exécutés avant de franchir une étape (ex. cibles arrêtées à l'arbitrage)
      */
     public EtatSaisiePerf transition(String objet, Noeud action, int exercice, int version, String quoi, String motif,
-                                     Consumer<EtatSaisiePerf> controleSoumission) {
-        Regles r = regles(objet);
+                                     Consumer<EtatSaisiePerf> controleSoumission,
+                                     java.util.function.BiConsumer<EtatSaisiePerf, Circuit.Etape> controleEtape) {
+        Circuit c = Circuit.de(objet);
         EtatSaisiePerf e = etat(objet, action.getId(), exercice, version);
         String avant = e.getEtat();
         switch (quoi) {
             case "soumettre" -> {
-                hab.exiger(action, r.saisir(), "soumettre cette saisie");
+                if (!peutSoumettre(objet, action)) throw ApiException.interdit("Votre profil ne permet pas de soumettre cette saisie");
                 hab.exigerEtat(e.getEtat(), BROUILLON, "Seule une saisie en brouillon peut être soumise");
                 controleSoumission.accept(e);
                 e.setEtat(SOUMIS);
                 e.setSoumisLe(OffsetDateTime.now());
                 if (e.getAuteurId() == null) e.setAuteurId(hab.moi());
                 e.setMotif(null);
+                e.setValidePar(null);
+                e.setValideLe(null);
             }
             case "valider", "rejeter" -> {
-                if (!peutValider(objet, action)) throw ApiException.interdit("Votre profil ne permet pas de valider cette saisie");
-                hab.exigerEtat(e.getEtat(), SOUMIS, "Seule une saisie soumise peut être validée ou rejetée");
+                Circuit.Etape x = c.etape(e.getEtat()).orElseThrow(() -> ApiException.conflit(
+                        "Aucune étape de validation en attente (état " + e.getEtat() + ")"));
+                if (!hab.peut(action, x.permission()))
+                    throw ApiException.interdit("L'étape « " + x.libelle() + " » revient à : " + x.acteur());
                 hab.exigerAutreQueAuteur(e.getAuteurId());
                 if ("valider".equals(quoi)) {
-                    e.setEtat(VALIDE);
+                    hab.exigerAutreQueValideurPrecedent(e.getValidePar());
+                    controleEtape.accept(e, x);
+                    e.setEtat(x.vers());
                     e.setValidePar(hab.moi());
                     e.setValideLe(OffsetDateTime.now());
                 } else {
                     if (motif == null || motif.isBlank()) throw ApiException.invalide("Motif du rejet requis");
                     e.setEtat(BROUILLON);
                     e.setMotif(motif);
+                    e.setValidePar(null);
+                    e.setValideLe(null);
                 }
             }
             case "retourner" -> {
-                if (!hab.peut(action, Permission.RETOURNER_PERF) && !peutValider(objet, action))
+                if (!hab.peut(action, Permission.RETOURNER_PERF) && !peutAvancer(objet, action, e.getEtat()))
                     throw ApiException.interdit("Votre profil ne permet pas de renvoyer pour correction");
                 if (BROUILLON.equals(e.getEtat())) throw ApiException.conflit("La saisie est déjà en brouillon");
                 if (motif == null || motif.isBlank()) throw ApiException.invalide("Motif du retour requis");

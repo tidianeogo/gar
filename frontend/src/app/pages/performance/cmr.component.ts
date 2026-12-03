@@ -86,6 +86,7 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
             <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
               <div>Cibles <span class="pastille" [class]="a.cibles.etat">{{ a.cibles.etat | libelle }}</span>
                 Compléments <span class="pastille" [class]="a.complements.etat">{{ a.complements.etat | libelle }}</span></div>
+              @if (a.cibles.prochaineEtape) { <small class="discret">Étape en attente : {{ a.cibles.prochaineEtape }}</small> }
               @if (a.cibles.motif && a.cibles.etat === 'BROUILLON') { <small class="discret">Cibles renvoyées : « {{ a.cibles.motif }} »</small> }
               @if (a.complements.motif && a.complements.etat === 'BROUILLON') { <small class="discret">Compléments renvoyés : « {{ a.complements.motif }} »</small> }
             </div>
@@ -131,19 +132,19 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
               </tbody>
             </table>
             <div class="actions" style="margin-top:12px;flex-wrap:wrap">
-              @if (p.campagne.saisieOuverte && (a.droits.saisirCibles || a.droits.proposerCibles) && a.cibles.etat !== 'SOUMIS' && (a.droits.saisirCibles || a.cibles.etat === 'BROUILLON')) {
+              @if (p.campagne.saisieOuverte && ciblesModifiables(a)) {
                 @if (edition() === a.id + ':CIBLES') {
-                  <button class="btn" (click)="enregistrerCibles(a)">{{ a.droits.saisirCibles ? 'Enregistrer les cibles' : 'Enregistrer mes propositions' }}</button>
+                  <button class="btn" (click)="enregistrerCibles(a)">{{ a.droits.arbitrerCibles ? "Enregistrer l'arbitrage" : titulaire(a) ? 'Enregistrer les cibles' : 'Enregistrer mes propositions' }}</button>
                   <button class="btn secondaire" (click)="edition.set(null)">Annuler</button>
-                } @else { <button class="btn secondaire" (click)="editerCibles(a)">{{ a.droits.saisirCibles ? 'Saisir les cibles' : 'Proposer des cibles' }}</button> }
+                } @else { <button class="btn secondaire" (click)="editerCibles(a)">{{ a.droits.arbitrerCibles ? 'Arbitrer les cibles' : titulaire(a) ? 'Saisir les cibles' : 'Proposer des cibles' }}</button> }
               }
-              @if (a.droits.saisirCibles && a.cibles.etat === 'BROUILLON' && p.campagne.saisieOuverte) { <button class="btn" (click)="transition(a, 'CIBLES', 'soumettre')">Soumettre les cibles au CPROG</button> }
-              @if (a.droits.validerCibles && a.cibles.etat === 'SOUMIS') {
-                <button class="btn ok" (click)="transition(a, 'CIBLES', 'valider')">Valider les cibles</button>
+              @if (a.droits.soumettreCibles && a.cibles.etat === 'BROUILLON' && p.campagne.saisieOuverte) { <button class="btn" (click)="transition(a, 'CIBLES', 'soumettre')">Soumettre les cibles (contrôle du CPROG)</button> }
+              @if (a.droits.validerCibles && a.cibles.prochaineEtape) {
+                <button class="btn ok" (click)="transition(a, 'CIBLES', 'valider')">{{ a.cibles.prochaineEtape }}</button>
                 <button class="btn secondaire" (click)="motif(a, 'CIBLES', 'rejeter')">Rejeter</button>
               }
               @if (a.droits.saisirComplements && a.complements.etat === 'BROUILLON' && p.campagne.saisieOuverte) { <button class="btn secondaire" (click)="transition(a, 'COMPLEMENTS', 'soumettre')">Soumettre les compléments au RPROG</button> }
-              @if (a.droits.validerComplements && a.complements.etat === 'SOUMIS') {
+              @if (a.droits.validerComplements && a.complements.prochaineEtape) {
                 <button class="btn ok" (click)="transition(a, 'COMPLEMENTS', 'valider')">Valider les compléments</button>
                 <button class="btn secondaire" (click)="motif(a, 'COMPLEMENTS', 'rejeter')">Rejeter</button>
               }
@@ -230,22 +231,26 @@ export class CmrComponent {
     this.brouillon = {};
     for (const r of a.resultats) for (const i of r.indicateurs) {
       const c = i.cible;
-      this.brouillon[i.id] = a.droits.saisirCibles
+      this.brouillon[i.id] = this.titulaire(a)
         ? { reference: c.reference ?? c.referenceProposee, estimeeN: c.estimeeN, n1: c.n1 ?? c.propositionN1, n2: c.n2 ?? c.propositionN2, n3: c.n3 ?? c.propositionN3 }
         : { reference: c.reference, estimeeN: c.estimeeN, n1: c.propositionN1, n2: c.propositionN2, n3: c.propositionN3 };
     }
     this.edition.set(a.id + ':CIBLES');
   }
 
+  /** Cibles retenues : préparation en brouillon (CEP, RPROG) ou arbitrage du RPROG après contrôle du CPROG. */
+  titulaire(a: ActionCmr) { return a.droits.arbitrerCibles || (a.droits.saisirCibles && a.cibles.etat === 'BROUILLON'); }
+  ciblesModifiables(a: ActionCmr) { return a.droits.arbitrerCibles || (a.cibles.etat === 'BROUILLON' && (a.droits.saisirCibles || a.droits.proposerCibles)); }
+
   enregistrerCibles(a: ActionCmr) {
     const lignes = Object.entries(this.brouillon).map(([indicateurId, v]) => ({ indicateurId, ...v }));
-    this.api.perfCibles(a.id, this.campagne(), lignes).subscribe({ next: () => { this.edition.set(null); this.ok('Cibles enregistrées en brouillon'); }, error: e => this.erreur.set(messageErreur(e)) });
+    this.api.perfCibles(a.id, this.campagne(), lignes).subscribe({ next: () => { this.edition.set(null); this.ok(a.droits.arbitrerCibles ? 'Arbitrage enregistré' : 'Cibles enregistrées en brouillon'); }, error: e => this.erreur.set(messageErreur(e)) });
   }
 
   nbComplements(i: IndicateurCmr) { return Object.keys(i.complements ?? {}).length; }
 
   voirComplements(a: ActionCmr, i: IndicateurCmr) {
-    const modifiable = !!this.prog()?.campagne.saisieOuverte && a.droits.saisirComplements && a.complements.etat !== 'SOUMIS';
+    const modifiable = !!this.prog()?.campagne.saisieOuverte && a.droits.saisirComplements && (a.complements.etat === 'BROUILLON' || a.complements.etat === 'VALIDE');
     this.comp.set({ a, i, valeurs: { ...i.complements }, modifiable });
   }
 

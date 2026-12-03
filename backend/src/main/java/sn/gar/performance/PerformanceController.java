@@ -30,6 +30,14 @@ public class PerformanceController {
     @GetMapping("/referentiel")
     public ReferentielPerfService.Referentiel referentiel() { return referentiel.lire(); }
 
+    public record VerrouForm(Integer exercice, boolean verrouille, String motif) {}
+
+    /** Verrouillage du référentiel d'un exercice par la DGB / DPB (PO-PERF-01/02). */
+    @PutMapping("/referentiel/verrou")
+    public ReferentielPerfService.VerrouVue verrouiller(@RequestBody VerrouForm f) {
+        return referentiel.verrouiller(f.exercice() != null ? f.exercice() : java.time.LocalDate.now().getYear(), f.verrouille(), f.motif());
+    }
+
     @PostMapping("/objectifs")
     public Map<String, Object> creerObjectif(@RequestBody ReferentielPerfService.ObjectifForm f) {
         ObjectifPerf o = referentiel.creerObjectif(f);
@@ -107,6 +115,9 @@ public class PerformanceController {
 
     @PostMapping("/suivi/versions")
     public SuiviPerfService.Ouverture ouvrirVersion(@RequestParam(required = false) Integer exercice) { return suivi.ouvrirVersionSuivante(exercice); }
+
+    @PostMapping("/suivi/versions/cloturer")
+    public SuiviPerfService.Ouverture cloturerVersion(@RequestParam(required = false) Integer exercice) { return suivi.cloturerVersion(exercice); }
 
     @GetMapping("/suivi/programmes/{id}")
     public SuiviPerfService.SuiviProgramme suiviProgramme(@PathVariable UUID id, @RequestParam(required = false) Integer exercice,

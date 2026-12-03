@@ -132,15 +132,16 @@ export interface Organisation { id: string; code: string; nom: string; type: str
 export interface DroitsRef { ecrire: boolean; valider: boolean; retourner: boolean; }
 export interface ElementRef {
   id: string; type: string; code: string; libelle: string; statut: string; anneeFinValidite: number | null;
-  etat: string; motif: string | null; parentId: string | null; droits: DroitsRef; details: Record<string, any>;
+  etat: string; motif: string | null; parentId: string | null; droits: DroitsRef; details: Record<string, any>; prochaineEtape: string | null;
 }
+export interface VerrouRef { exercice: number; verrouille: boolean; motif: string | null; modifieLe: string | null; peutModifier: boolean; }
 export interface ActionRef { id: string; code: string; libelle: string; objectifSpecifiqueId: string | null; }
 export interface ProgrammeRef { id: string; code: string; libelle: string; actions: ActionRef[]; droits: DroitsRef; }
 export interface ReferentielPerf {
-  programmes: ProgrammeRef[]; objectifs: ElementRef[]; resultats: ElementRef[]; indicateurs: ElementRef[]; droitsMinistere: DroitsRef;
+  programmes: ProgrammeRef[]; objectifs: ElementRef[]; resultats: ElementRef[]; indicateurs: ElementRef[]; droitsMinistere: DroitsRef; verrou: VerrouRef;
 }
 export interface CampagneVue { exercice: number; phase: string; rangPhase: number; saisieOuverte: boolean; modifieLe: string; peutChangerPhase: boolean; phases: string[]; }
-export interface EtatVue { etat: string; motif: string | null; soumisLe: string | null; valideLe: string | null; }
+export interface EtatVue { etat: string; motif: string | null; soumisLe: string | null; valideLe: string | null; prochaineEtape: string | null; }
 export interface SyntheseActionCmr { id: string; code: string; libelle: string; objectifSpecifique: string | null; nbIndicateurs: number; nbCiblesCompletes: number; nbComplementsComplets: number; cibles: EtatVue; complements: EtatVue; }
 export interface SyntheseProgrammeCmr { id: string; code: string; libelle: string; nbActions: number; nbIndicateurs: number; nbCiblesCompletes: number; nbComplementsComplets: number; nbActionsValidees: number; actions: SyntheseActionCmr[]; }
 export interface SyntheseCmr { campagne: CampagneVue; programmes: SyntheseProgrammeCmr[]; }
@@ -149,11 +150,11 @@ export interface IndicateurCmr { id: string; code: string; libelle: string; form
 export interface ResultatCmr { id: string; code: string; libelle: string; indicateurs: IndicateurCmr[]; }
 /** Crédits AE / CP (double comptabilité UEMOA), lus à la source à chaque affichage. */
 export interface Credits { exercice: number; aeLfi: number; cpLfi: number; aeOuverts: number; cpOuverts: number; }
-export interface DroitsActionCmr { saisirCibles: boolean; proposerCibles: boolean; saisirComplements: boolean; validerCibles: boolean; validerComplements: boolean; retourner: boolean; }
+export interface DroitsActionCmr { saisirCibles: boolean; proposerCibles: boolean; saisirComplements: boolean; validerCibles: boolean; validerComplements: boolean; retourner: boolean; soumettreCibles: boolean; arbitrerCibles: boolean; }
 export interface ActionCmr { id: string; code: string; libelle: string; objectifSpecifiqueCode: string | null; objectifSpecifique: string | null; resultats: ResultatCmr[]; cibles: EtatVue; complements: EtatVue; droits: DroitsActionCmr; credits: Credits[]; }
 export interface ProgrammeCmr { id: string; code: string; libelle: string; campagne: CampagneVue; actions: ActionCmr[]; credits: Credits[]; creditsLusLe: string; sourceCredits: string; }
 export interface VersionVue { exercice: number; numero: number; libelle: string; statut: string; ouverteLe: string; clotureeLe: string | null; }
-export interface Versions { exercice: number; versions: VersionVue[]; courante: number | null; peutOuvrir: boolean; prochaine: string | null; }
+export interface Versions { exercice: number; versions: VersionVue[]; courante: number | null; peutOuvrir: boolean; prochaine: string | null; peutCloturer: boolean; }
 export interface TrimestreSuivi { trimestre: number; prevu: number | null; realise: number | null; prevuModifiable: boolean; realiseModifiable: boolean; fige: boolean; ciblePeriode: number | null; atteint: boolean | null; tauxEfficacite: number | null; }
 export interface IndicateurSuivi { id: string; code: string; libelle: string; resultatAttendu: string; format: string; unite: string | null; sensSouhaite: string; periodiciteMesure: string; poids: number; reference: number | null; objectifPap: number | null; trimestres: TrimestreSuivi[]; commentaireEcart: string | null; justificationRequise: boolean; progression: number | null; }
 export interface ExecutionTrim { trimestre: number; disponible: boolean; aeEngagees: number | null; cpLiquides: number | null; cpPayes: number | null; consomme: number | null; app: number | null; }
