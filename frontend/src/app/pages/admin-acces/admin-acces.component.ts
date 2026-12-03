@@ -9,7 +9,7 @@ type Onglet = 'utilisateurs' | 'affectations' | 'unites' | 'synthese';
 
 /** Module d'administration des accès : comptes, unités organisationnelles, affectations de rôles. Séparé du paramétrage fonctionnel. */
 @Component({
-  selector: 'seap-admin-acces',
+  selector: 'gar-admin-acces',
   standalone: true,
   imports: [FormsModule, LibellePipe, DatePipe],
   template: `

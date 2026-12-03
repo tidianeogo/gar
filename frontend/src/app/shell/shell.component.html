@@ -1,6 +1,6 @@
 <div class="cadre">
   <aside class="nav" [class.ouverte]="navOuverte()">
-    <div class="marque"><seap-logo [clair]="true" /></div>
+    <div class="marque"><gar-logo [clair]="true" /></div>
     <div class="org">
       @if (session.moi()?.plateforme) { <span>Console plateforme</span> }
       @else { <span>{{ session.moi()?.organisation?.nom }}</span> }
@@ -15,7 +15,7 @@
         </div>
       }
     </nav>
-    <div class="pied-nav">SEAP · suivi-évaluation axé sur les résultats</div>
+    <div class="pied-nav">GAR · gestion axée sur les résultats</div>
   </aside>
 
   <div class="principal">

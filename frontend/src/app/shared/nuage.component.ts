@@ -4,7 +4,7 @@ import { IebPipe, PctPipe } from './format.pipes';
 
 /** Nuage de corrélation APP (vertical) / TCB (horizontal) avec la bande d'alignement de l'IEB. */
 @Component({
-  selector: 'seap-nuage',
+  selector: 'gar-nuage',
   standalone: true,
   imports: [PctPipe, IebPipe],
   template: `

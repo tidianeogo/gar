@@ -1,6 +1,6 @@
-# SEAP · Suivi-évaluation axé sur les résultats
+# GAR · Gestion axée sur les résultats
 
-Socle exécutable de la plateforme SEAP (version 0.1, novembre 2026).
+Socle exécutable de la plateforme GAR (version 0.1, novembre 2026).
 Backend Java 21 / Spring Boot 3.3, frontend Angular 18, PostgreSQL 16, Keycloak 25, stockage objet S3 (MinIO ou SeaweedFS).
 
 ## Démarrer
@@ -13,16 +13,16 @@ docker compose up --build
 
 | Service | Adresse |
 |---|---|
-| Portail SEAP | http://localhost:18081 |
+| Portail GAR | http://localhost:18081 |
 | API | http://localhost:18080 (santé : `/actuator/health`) |
 | Keycloak (console : admin / admin) | http://localhost:18180 |
-| Stockage S3 des pièces (SeaweedFS, clé seap / seap-minio-secret) | http://localhost:18333 |
+| Stockage S3 des pièces (SeaweedFS, clé gar / gar-minio-secret) | http://localhost:18333 |
 
 Les ports de la machine hôte se changent dans le fichier `.env` en cas de conflit : toutes les adresses (Keycloak, API, portail) en sont dérivées. PostgreSQL est exposé sur le port 15432.
-Le client Keycloak `seap-portail` des realms de démonstration accepte toute adresse de retour : à restreindre hors développement.
+Le client Keycloak `gar-portail` des realms de démonstration accepte toute adresse de retour : à restreindre hors développement.
 
-Au premier démarrage, le backend crée l'organisation de démonstration « demo » (variable `SEAP_DEMO=true`),
-et Keycloak importe les realms `seap-demo` et `seap-plateforme` depuis le dossier `keycloak/`.
+Au premier démarrage, le backend crée l'organisation de démonstration « demo » (variable `GAR_DEMO=true`),
+et Keycloak importe les realms `gar-demo` et `gar-plateforme` depuis le dossier `keycloak/`.
 
 Sur l'écran de connexion, saisir le code d'organisation **demo**, puis un des comptes ci-dessous.
 
@@ -49,10 +49,10 @@ et une déclaration T4 à 47,5 % attend la validation de `resp.activite`.
 ### Développement sans Docker
 
 ```bash
-# PostgreSQL local (base seap / utilisateur seap / mot de passe seap) et Keycloak sur le port 8180
-cd backend && SEAP_DEMO=true SEAP_MINIO_ENABLED=false mvn spring-boot:run
+# PostgreSQL local (base gar / utilisateur gar / mot de passe gar) et Keycloak sur le port 8180
+cd backend && GAR_DEMO=true GAR_MINIO_ENABLED=false mvn spring-boot:run
 cd frontend && npm ci && npx ng serve        # http://localhost:4200
-cd backend && mvn test                        # tests d'intégration (base seap_test)
+cd backend && mvn test                        # tests d'intégration (base gar_test)
 ```
 
 ## Architecture
@@ -119,8 +119,8 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 
 | Environnement | Adresse | Branche |
 |---|---|---|
-| Recette | https://recetteseap.inclusiveit.sn | `recette` |
-| Production | https://seap.inclusiveit.sn | `main` |
+| Recette | https://recettegar.inclusiveit.sn | `recette` |
+| Production | https://gar.inclusiveit.sn | `main` |
 
 Chaque fusion sur `recette` ou `main` lance les tests, construit les images (GitHub Packages) et les déploie par SSH
 (`.github/workflows/deploiement.yml`). Fichiers Docker dédiés : `deploy/recette/` et `deploy/prod/`, HTTPS automatique
@@ -130,5 +130,5 @@ Installation des serveurs, DNS, pare-feu et secrets : **[deploy/GUIDE-INSTALLATI
 ## Sécurité
 
 Les mots de passe `demo`, `admin` et les secrets du fichier `docker-compose.yml` servent uniquement au développement.
-En recette et en production (`deploy/`) : Keycloak en mode `start` derrière HTTPS, secrets aléatoires dans `/opt/seap/<env>/.env` sur le serveur (jamais dans le dépôt), `SEAP_DEMO=false` en production.
+En recette et en production (`deploy/`) : Keycloak en mode `start` derrière HTTPS, secrets aléatoires dans `/opt/gar/<env>/.env` sur le serveur (jamais dans le dépôt), `GAR_DEMO=false` en production.
 Ne versionnez jamais `.env`, la clé de signature Android (`*.jks`, `key.properties`) ni aucun mot de passe : le `.gitignore` les exclut.

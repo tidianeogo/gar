@@ -8,7 +8,7 @@ import { SessionService } from '../../core/session.service';
 import { LibellePipe } from '../../shared/format.pipes';
 
 @Component({
-  selector: 'seap-alertes',
+  selector: 'gar-alertes',
   standalone: true,
   imports: [RouterLink, FormsModule, LibellePipe, DatePipe],
   template: `

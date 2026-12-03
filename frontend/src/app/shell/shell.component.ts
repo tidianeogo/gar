@@ -15,7 +15,7 @@ interface Groupe { num: string; titre: string; liens: Lien[]; }
 const ORIGINES_NOEUD = ['/', '/arbre', '/contribution', '/alertes', '/gouvernance', '/correlation', '/validations'];
 
 @Component({
-  selector: 'seap-shell',
+  selector: 'gar-shell',
   standalone: true,
   imports: [RouterOutlet, RouterLink, FormsModule, LogoComponent, LibellePipe],
   templateUrl: './shell.component.html',

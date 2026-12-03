@@ -8,7 +8,7 @@ import { NuageComponent } from '../../shared/nuage.component';
 
 /** Corrélation entre avancement physique (agent physique) et décaissement (agent financier). */
 @Component({
-  selector: 'seap-correlation',
+  selector: 'gar-correlation',
   standalone: true,
   imports: [RouterLink, NuageComponent, PctPipe, IebPipe, MontantPipe, LibellePipe],
   template: `
@@ -23,7 +23,7 @@ import { NuageComponent } from '../../shared/nuage.component';
     </div>
     @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
     <div class="grille-2">
-      <div class="section"><seap-nuage [points]="points()" [seuils]="session.moi()?.seuilsIeb" (choisi)="aller($event)" /></div>
+      <div class="section"><gar-nuage [points]="points()" [seuils]="session.moi()?.seuilsIeb" (choisi)="aller($event)" /></div>
       <div class="section">
         <h3>Éléments à examiner</h3>
         <table class="tableau">

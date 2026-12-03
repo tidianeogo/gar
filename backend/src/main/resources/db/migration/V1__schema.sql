@@ -1,5 +1,5 @@
 -- =====================================================================
--- SEAP : schéma initial (socle v0.1)
+-- GAR : schéma initial (socle v0.1)
 -- Toutes les tables métier portent tenant_id (organisation).
 -- Le filtrage par organisation est assuré par Hibernate (@TenantId)
 -- et doublé, en production, par la sécurité au niveau ligne (V3).

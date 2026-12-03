@@ -4,7 +4,7 @@ import { MontantPipe, PctPipe } from './format.pipes';
 
 /** Encadré « Déblocage des paiements » : plafond conditionné par les livrables, payé, disponible, motifs de suspension. */
 @Component({
-  selector: 'seap-deblocage',
+  selector: 'gar-deblocage',
   standalone: true,
   imports: [MontantPipe, PctPipe],
   template: `

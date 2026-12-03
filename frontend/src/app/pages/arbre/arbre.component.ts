@@ -9,7 +9,7 @@ import { NouveauNoeudComponent } from '../noeud/nouveau-noeud.component';
 
 /** Vue descendante (top-down) : l'arbre des résultats à partir des plus hauts nœuds du périmètre. */
 @Component({
-  selector: 'seap-arbre',
+  selector: 'gar-arbre',
   standalone: true,
   imports: [RouterLink, NgTemplateOutlet, PctPipe, IebPipe, MontantPipe, LibellePipe, NouveauNoeudComponent],
   template: `
@@ -59,7 +59,7 @@ import { NouveauNoeudComponent } from '../noeud/nouveau-noeud.component';
     }
   </ng-template>
 
-  @if (creation()) { <seap-nouveau-noeud [parent]="null" (ferme)="creation.set(false)" (cree)="recharger()" /> }`,
+  @if (creation()) { <gar-nouveau-noeud [parent]="null" (ferme)="creation.set(false)" (cree)="recharger()" /> }`,
   styles: [`
     .arbre { border-top: 1px solid var(--filet-fort); }
     .ligne { display: grid; grid-template-columns: minmax(280px, 3fr) 60px minmax(160px, 1.4fr) 80px 100px 60px 120px; gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--filet); }

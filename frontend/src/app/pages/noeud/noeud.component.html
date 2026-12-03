@@ -23,7 +23,7 @@
     @if (info()) { <div class="message succes">{{ info() }}</div> }
     @if (!complet) { <div class="message">Vue ascendante : ce nœud est au-dessus de votre périmètre. Vous voyez ses consolidations, pas son détail.</div> }
 
-    <seap-kpis [c]="d.noeud.conso" />
+    <gar-kpis [c]="d.noeud.conso" />
 
     @if (complet) {
     <div class="barre-onglets">
@@ -63,7 +63,7 @@
         <div class="section">
           @if (!d.noeud.porteSaisie) {
             <h3>Décomposition</h3>
-            <seap-table-noeuds [noeuds]="d.enfants" [titre]="nomNiveauEnfant()" [vide]="'Aucun(e) ' + nomNiveauEnfant() + ' pour l\'instant.'" />
+            <gar-table-noeuds [noeuds]="d.enfants" [titre]="nomNiveauEnfant()" [vide]="'Aucun(e) ' + nomNiveauEnfant() + ' pour l\'instant.'" />
           } @else {
             <h3>Phases : poids (largeur) et achèvement (remplissage)</h3>
             <div class="phases-barre">
@@ -81,7 +81,7 @@
         </div>
         <div class="section">
           <h3>Courbe en S</h3>
-          <seap-courbe-s [historique]="hist()" />
+          <gar-courbe-s [historique]="hist()" />
         </div>
       </div>
     }
@@ -235,7 +235,7 @@
         <div class="section">
           <h3>Décaissements</h3>
           @if (dec(); as x) {
-            <seap-deblocage [d]="x.deblocage" />
+            <gar-deblocage [d]="x.deblocage" />
             @for (dd of x.declarations; track dd.id) {
               <div class="carte" style="margin-bottom:10px">
                 <p><span class="pastille" [class]="dd.statut">{{ dd.statut | libelle }}</span> <small class="discret">{{ dd.ligneBudget }} · {{ dd.agent }}</small></p>
@@ -263,12 +263,12 @@
     }
 
     <!-- ============================== Gouvernance et livrables (v0.2) -->
-    @if (onglet() === 'gouvernance' && complet) { <seap-gouvernance-noeud [noeudId]="d.noeud.id" [periodeId]="session.periodeId()" /> }
-    @if (onglet() === 'livrables' && complet) { <seap-livrables-noeud [noeudId]="d.noeud.id" /> }
+    @if (onglet() === 'gouvernance' && complet) { <gar-gouvernance-noeud [noeudId]="d.noeud.id" [periodeId]="session.periodeId()" /> }
+    @if (onglet() === 'livrables' && complet) { <gar-livrables-noeud [noeudId]="d.noeud.id" /> }
 
     <!-- ============================== Historique -->
     @if (onglet() === 'historique' && complet) {
-      <seap-courbe-s [historique]="hist()" />
+      <gar-courbe-s [historique]="hist()" />
       <table class="tableau" style="margin-top:16px">
         <thead><tr><th>Période</th><th class="num">APP</th><th class="num">Prévu</th><th class="num">TCB</th><th class="num">IEB</th><th class="num">Consommé</th><th class="num">Régularité</th><th class="num">Livrables</th><th></th></tr></thead>
         <tbody>
@@ -281,7 +281,7 @@
       </table>
     }
 
-    @if (creation()) { <seap-nouveau-noeud [parent]="d.noeud" (ferme)="creation.set(false)" (cree)="router.navigate(['/noeud', $event])" /> }
+    @if (creation()) { <gar-nouveau-noeud [parent]="d.noeud" (ferme)="creation.set(false)" (cree)="router.navigate(['/noeud', $event])" /> }
   } @else {
     @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> } @else { <p class="discret">Chargement…</p> }
   }

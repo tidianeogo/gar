@@ -7,13 +7,13 @@ import { ConfigService } from '../../core/config.service';
 import { LogoComponent } from '../../shared/logo.component';
 
 @Component({
-  selector: 'seap-connexion',
+  selector: 'gar-connexion',
   standalone: true,
   imports: [FormsModule, LogoComponent],
   template: `
   <div class="ecran">
     <section class="gauche">
-      <seap-logo [clair]="true" />
+      <gar-logo [clair]="true" />
       <div class="accroche">
         <div class="surtitre clair"><span class="num">01</span>Gestion axée sur les résultats</div>
         <h1>Mesurer ce qui est réalisé.<br>Suivre ce qui est dépensé.<br><span class="degrade">Décider sur des faits.</span></h1>

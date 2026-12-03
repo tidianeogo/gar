@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import Keycloak from 'keycloak-js';
 import { ConfigService } from './config.service';
 
-const CLE_REALM = 'seap.realm';
+const CLE_REALM = 'gar.realm';
 
 /**
  * Authentification déléguée à Keycloak : un realm par organisation, un realm « plateforme »

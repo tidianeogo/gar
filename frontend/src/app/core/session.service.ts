@@ -24,7 +24,7 @@ export class SessionService {
       this.moi.set(m);
       if (!this.periodeId()) this.periodeId.set(m.periodeCourante ?? null);
     } catch (e) {
-      this.erreur.set('Impossible de charger votre profil : le serveur SEAP est-il démarré ?');
+      this.erreur.set('Impossible de charger votre profil : le serveur GAR est-il démarré ?');
     }
   }
 

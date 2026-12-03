@@ -18,7 +18,7 @@ type Onglet = 'synthese' | 'planification' | 'gouvernance' | 'livrables' | 'sais
 const ONGLETS: Onglet[] = ['synthese', 'planification', 'gouvernance', 'livrables', 'saisies', 'acteurs', 'historique'];
 
 @Component({
-  selector: 'seap-noeud',
+  selector: 'gar-noeud',
   standalone: true,
   imports: [RouterLink, FormsModule, DatePipe, KpisComponent, CourbeSComponent, TableNoeudsComponent, NouveauNoeudComponent, GouvernanceNoeudComponent, LivrablesNoeudComponent, DeblocageComponent,
     PctPipe, IebPipe, MontantPipe, LibellePipe],

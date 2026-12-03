@@ -1,7 +1,7 @@
 {
   "apiUrl": "http://localhost:8080",
   "keycloakUrl": "http://localhost:8180",
-  "platformRealm": "seap-plateforme",
-  "clientId": "seap-portail",
+  "platformRealm": "gar-plateforme",
+  "clientId": "gar-portail",
   "organisationParDefaut": "demo"
 }

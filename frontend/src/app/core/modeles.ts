@@ -1,4 +1,4 @@
-// Types échangés avec l'API SEAP.
+// Types échangés avec l'API GAR.
 
 export interface Periode { id: string; type: string; code: string; libelle: string; debut: string; fin: string; limiteSaisie: string; statut: string; }
 

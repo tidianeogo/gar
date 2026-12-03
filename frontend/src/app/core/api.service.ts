@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { ConfigService } from './config.service';
 import * as M from './modeles';
 
-/** Accès typé à l'API SEAP. */
+/** Accès typé à l'API GAR. */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   constructor(private http: HttpClient, private cfg: ConfigService) {}
@@ -140,7 +140,7 @@ export class ApiService {
 export function messageErreur(e: unknown): string {
   const x = e as { error?: { detail?: string; message?: string }; status?: number; message?: string };
   if (x?.error?.detail) return x.error.detail;
-  if (x?.status === 0) return 'Le serveur SEAP est injoignable.';
+  if (x?.status === 0) return 'Le serveur GAR est injoignable.';
   if (x?.status === 403) return 'Action non autorisée pour votre profil.';
   return x?.error?.message || x?.message || 'Erreur inattendue';
 }

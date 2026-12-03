@@ -10,9 +10,9 @@ RUN npx ng build --configuration production
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist/frontend/browser /usr/share/nginx/html
-COPY config.json.template /etc/seap/config.json.template
-COPY docker-entrypoint.d/40-seap-config.sh /docker-entrypoint.d/40-seap-config.sh
-RUN chmod +x /docker-entrypoint.d/40-seap-config.sh
-ENV SEAP_API_URL=http://localhost:8080 SEAP_KEYCLOAK_URL=http://localhost:8180 SEAP_PLATFORM_REALM=seap-plateforme \
-    SEAP_CLIENT_ID=seap-portail SEAP_ORGANISATION_DEFAUT=demo
+COPY config.json.template /etc/gar/config.json.template
+COPY docker-entrypoint.d/40-gar-config.sh /docker-entrypoint.d/40-gar-config.sh
+RUN chmod +x /docker-entrypoint.d/40-gar-config.sh
+ENV GAR_API_URL=http://localhost:8080 GAR_KEYCLOAK_URL=http://localhost:8180 GAR_PLATFORM_REALM=gar-plateforme \
+    GAR_CLIENT_ID=gar-portail GAR_ORGANISATION_DEFAUT=demo
 EXPOSE 80

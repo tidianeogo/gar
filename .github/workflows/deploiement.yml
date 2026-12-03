@@ -1,6 +1,6 @@
 # Tests, construction des images et déploiement automatique.
-#   branche recette -> https://recetteseap.inclusiveit.sn  (environnement GitHub « recette »)
-#   branche main    -> https://seap.inclusiveit.sn         (environnement GitHub « production »)
+#   branche recette -> https://recettegar.inclusiveit.sn  (environnement GitHub « recette »)
+#   branche main    -> https://gar.inclusiveit.sn         (environnement GitHub « production »)
 # Secrets à créer dans chaque environnement GitHub (Settings > Environments) :
 #   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, et facultativement DEPLOY_PORT, DEPLOY_KNOWN_HOSTS.
 name: Déploiement
@@ -27,12 +27,12 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: seap_test
-          POSTGRES_USER: seap
-          POSTGRES_PASSWORD: seap
+          POSTGRES_DB: gar_test
+          POSTGRES_USER: gar
+          POSTGRES_PASSWORD: gar
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U seap -d seap_test" --health-interval 5s --health-retries 20
+          --health-cmd "pg_isready -U gar -d gar_test" --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: ${{ github.ref_name == 'main' && 'production' || 'recette' }}
-      url: ${{ github.ref_name == 'main' && 'https://seap.inclusiveit.sn' || 'https://recetteseap.inclusiveit.sn' }}
+      url: ${{ github.ref_name == 'main' && 'https://gar.inclusiveit.sn' || 'https://recettegar.inclusiveit.sn' }}
     permissions:
       contents: read
       packages: read
@@ -124,8 +124,8 @@ jobs:
         run: |
           SSH="ssh -i ~/.ssh/id_deploiement -p $PORT -o BatchMode=yes"
           tar czf - --mode=a+rX deploy keycloak | $SSH "$UTILISATEUR@$HOTE" \
-            "rm -rf /opt/seap/_depot/$CIBLE.new && mkdir -p /opt/seap/_depot/$CIBLE.new && tar xzf - -C /opt/seap/_depot/$CIBLE.new \
-             && rm -rf /opt/seap/_depot/$CIBLE && mv /opt/seap/_depot/$CIBLE.new /opt/seap/_depot/$CIBLE"
+            "rm -rf /opt/gar/_depot/$CIBLE.new && mkdir -p /opt/gar/_depot/$CIBLE.new && tar xzf - -C /opt/gar/_depot/$CIBLE.new \
+             && rm -rf /opt/gar/_depot/$CIBLE && mv /opt/gar/_depot/$CIBLE.new /opt/gar/_depot/$CIBLE"
       - name: Déploiement sur le serveur
         env:
           JETON: ${{ secrets.GITHUB_TOKEN }}
@@ -135,7 +135,7 @@ jobs:
           SSH="ssh -i ~/.ssh/id_deploiement -p $PORT -o BatchMode=yes $UTILISATEUR@$HOTE"
           echo "$JETON" | $SSH "docker login ghcr.io -u ${{ github.actor }} --password-stdin" >/dev/null
           set +e
-          $SSH "bash /opt/seap/_depot/$CIBLE/deploy/scripts/deployer.sh $CIBLE $IMAGE $VERSION"
+          $SSH "bash /opt/gar/_depot/$CIBLE/deploy/scripts/deployer.sh $CIBLE $IMAGE $VERSION"
           statut=$?
           $SSH "docker logout ghcr.io" >/dev/null
           exit $statut
