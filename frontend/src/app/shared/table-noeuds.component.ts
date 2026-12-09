@@ -5,7 +5,7 @@ import { IebPipe, LibellePipe, MontantPipe, PctPipe } from './format.pipes';
 
 /** Liste de nœuds avec leurs indicateurs consolidés et un lien de descente. */
 @Component({
-  selector: 'seap-table-noeuds',
+  selector: 'gar-table-noeuds',
   standalone: true,
   imports: [RouterLink, PctPipe, IebPipe, MontantPipe, LibellePipe],
   template: `

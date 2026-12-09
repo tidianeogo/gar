@@ -1,4 +1,4 @@
-# SEAP — environnement de développement complet.
+# GAR — environnement de développement complet.
 # Démarrage : docker compose up --build   puis http://localhost:18081
 # Ports de la machine hôte modifiables dans le fichier .env (en cas de conflit avec un autre service).
 # Comptes de démonstration : voir README.md (mot de passe « demo », à ne jamais utiliser en production).
@@ -7,15 +7,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: seap
-      POSTGRES_USER: seap
-      POSTGRES_PASSWORD: seap
+      POSTGRES_DB: gar
+      POSTGRES_USER: gar
+      POSTGRES_PASSWORD: gar
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-keycloak.sql:ro
-    ports: ["${SEAP_PORT_POSTGRES:-15432}:5432"]
+    ports: ["${GAR_PORT_POSTGRES:-15432}:5432"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U seap -d seap"]
+      test: ["CMD-SHELL", "pg_isready -U gar -d gar"]
       interval: 5s
       retries: 20
 
@@ -30,14 +30,14 @@ services:
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: keycloak
       # le navigateur et le backend doivent voir le même émetteur (iss) dans les jetons
-      KC_HOSTNAME: ${SEAP_URL_PUBLIQUE:-http://${SEAP_HOTE:-localhost}:${SEAP_PORT_KEYCLOAK:-18180}}
+      KC_HOSTNAME: ${GAR_URL_PUBLIQUE:-http://${GAR_HOTE:-localhost}:${GAR_PORT_KEYCLOAK:-18180}}
       # derrière le tunnel HTTPS (scripts/tunnel-https.sh), le portail relaie /realms et /resources vers Keycloak
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
-    ports: ["${SEAP_PORT_KEYCLOAK:-18180}:8080"]
+    ports: ["${GAR_PORT_KEYCLOAK:-18180}:8080"]
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -45,30 +45,30 @@ services:
   # Le backend utilise le SDK S3 de MinIO, compatible avec tout stockage S3 (MinIO, SeaweedFS, AWS S3…).
   stockage:
     image: chrislusf/seaweedfs:4.55
-    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=64", "-volume.max=100", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
     volumes:
       - s3data:/data
       - ./docker/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
-    ports: ["${SEAP_PORT_S3:-18333}:8333"]
+    ports: ["${GAR_PORT_S3:-18333}:8333"]
 
   backend:
     build: ./backend
     environment:
-      SEAP_DB_URL: jdbc:postgresql://postgres:5432/seap
-      SEAP_DB_USER: seap
-      SEAP_DB_PASSWORD: seap
-      SEAP_KEYCLOAK_PUBLIC_URL: ${SEAP_URL_PUBLIQUE:-http://${SEAP_HOTE:-localhost}:${SEAP_PORT_KEYCLOAK:-18180}}
-      SEAP_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      SEAP_KEYCLOAK_ADMIN_USER: admin
-      SEAP_KEYCLOAK_ADMIN_PASSWORD: admin
-      SEAP_FRONTEND_URL: http://localhost:${SEAP_PORT_PORTAIL:-18081}
-      SEAP_MINIO_ENDPOINT: http://stockage:8333
-      SEAP_MINIO_PUBLIC_ENDPOINT: http://${SEAP_HOTE:-localhost}:${SEAP_PORT_S3:-18333}
-      SEAP_MINIO_ACCESS_KEY: seap
-      SEAP_MINIO_SECRET_KEY: seap-minio-secret
-      SEAP_CORS_ORIGINS: http://localhost:${SEAP_PORT_PORTAIL:-18081},http://${SEAP_HOTE:-localhost}:${SEAP_PORT_PORTAIL:-18081},http://localhost:4200,${SEAP_URL_PUBLIQUE:-http://localhost:4200},https://*.trycloudflare.com
-      SEAP_DEMO: "true"
-    ports: ["${SEAP_PORT_API:-18080}:8080"]
+      GAR_DB_URL: jdbc:postgresql://postgres:5432/gar
+      GAR_DB_USER: gar
+      GAR_DB_PASSWORD: gar
+      GAR_KEYCLOAK_PUBLIC_URL: ${GAR_URL_PUBLIQUE:-http://${GAR_HOTE:-localhost}:${GAR_PORT_KEYCLOAK:-18180}}
+      GAR_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      GAR_KEYCLOAK_ADMIN_USER: admin
+      GAR_KEYCLOAK_ADMIN_PASSWORD: admin
+      GAR_FRONTEND_URL: http://${GAR_HOTE:-localhost}:${GAR_PORT_PORTAIL:-18081}
+      GAR_MINIO_ENDPOINT: http://stockage:8333
+      GAR_MINIO_PUBLIC_ENDPOINT: http://${GAR_HOTE:-localhost}:${GAR_PORT_S3:-18333}
+      GAR_MINIO_ACCESS_KEY: gar
+      GAR_MINIO_SECRET_KEY: gar-minio-secret
+      GAR_CORS_ORIGINS: http://localhost:${GAR_PORT_PORTAIL:-18081},http://${GAR_HOTE:-localhost}:${GAR_PORT_PORTAIL:-18081},http://localhost:4200,${GAR_URL_PUBLIQUE:-http://localhost:4200},https://*.trycloudflare.com
+      GAR_DEMO: "true"
+    ports: ["${GAR_PORT_API:-18080}:8080"]
     depends_on:
       postgres: { condition: service_healthy }
       keycloak: { condition: service_started }
@@ -78,9 +78,9 @@ services:
   frontend:
     build: ./frontend
     environment:
-      SEAP_API_URL: ${SEAP_URL_PUBLIQUE:-http://${SEAP_HOTE:-localhost}:${SEAP_PORT_API:-18080}}
-      SEAP_KEYCLOAK_URL: ${SEAP_URL_PUBLIQUE:-http://${SEAP_HOTE:-localhost}:${SEAP_PORT_KEYCLOAK:-18180}}
-    ports: ["${SEAP_PORT_PORTAIL:-18081}:80"]
+      GAR_API_URL: ${GAR_URL_PUBLIQUE:-http://${GAR_HOTE:-localhost}:${GAR_PORT_API:-18080}}
+      GAR_KEYCLOAK_URL: ${GAR_URL_PUBLIQUE:-http://${GAR_HOTE:-localhost}:${GAR_PORT_KEYCLOAK:-18180}}
+    ports: ["${GAR_PORT_PORTAIL:-18081}:80"]
     depends_on: [backend]
 
 volumes:

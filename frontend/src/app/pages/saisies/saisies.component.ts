@@ -8,7 +8,7 @@ import { LibellePipe } from '../../shared/format.pipes';
 
 /** Liste des saisies attendues de l'agent connecté pour la période. */
 @Component({
-  selector: 'seap-saisies',
+  selector: 'gar-saisies',
   standalone: true,
   imports: [RouterLink, LibellePipe, DatePipe, LowerCasePipe],
   template: `

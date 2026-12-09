@@ -5,7 +5,7 @@ import { LibellePipe } from './format.pipes';
 
 /** Historique du circuit de validation d'une déclaration. */
 @Component({
-  selector: 'seap-validations-histo',
+  selector: 'gar-validations-histo',
   standalone: true,
   imports: [DatePipe, LibellePipe],
   template: `

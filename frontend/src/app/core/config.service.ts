@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-export interface ConfigSeap {
+export interface ConfigGar {
   apiUrl: string;
   keycloakUrl: string;
   platformRealm: string;
@@ -11,7 +11,7 @@ export interface ConfigSeap {
 /** Configuration lue au démarrage (public/config.json), modifiable sans recompiler. */
 @Injectable({ providedIn: 'root' })
 export class ConfigService {
-  config!: ConfigSeap;
+  config!: ConfigGar;
 
   async charger(): Promise<void> {
     const r = await fetch('config.json', { cache: 'no-store' });

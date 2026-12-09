@@ -9,9 +9,9 @@ RUN mvn -q -B -DskipTests package
 # --- exécution
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd -r -u 1001 seap
-COPY --from=build /src/target/seap-backend.jar app.jar
-USER seap
+RUN useradd -r -u 1001 gar
+COPY --from=build /src/target/gar-backend.jar app.jar
+USER gar
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

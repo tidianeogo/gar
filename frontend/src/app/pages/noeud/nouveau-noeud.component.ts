@@ -6,7 +6,7 @@ import { SessionService } from '../../core/session.service';
 
 /** Création d'un nœud (programme, action, activité… selon le paramétrage) sous un parent. */
 @Component({
-  selector: 'seap-nouveau-noeud',
+  selector: 'gar-nouveau-noeud',
   standalone: true,
   imports: [FormsModule],
   template: `

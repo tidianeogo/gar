@@ -4,7 +4,7 @@ import { PctPipe } from './format.pipes';
 
 /** Courbe en S : avancement prévu et réalisé, et consommation budgétaire, par période. */
 @Component({
-  selector: 'seap-courbe-s',
+  selector: 'gar-courbe-s',
   standalone: true,
   imports: [PctPipe],
   template: `

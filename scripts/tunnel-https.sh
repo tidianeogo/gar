@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ouvre un tunnel HTTPS Cloudflare (gratuit, sans compte) vers le socle SEAP du Mac,
+# Ouvre un tunnel HTTPS Cloudflare (gratuit, sans compte) vers le socle GAR du Mac,
 # pour tester l'application mobile depuis n'importe quel téléphone (Wi-Fi ou 4G).
 #
 # Le portail (port 18081) relaie /api vers l'API et /realms, /resources vers Keycloak :
@@ -10,15 +10,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env ] || touch .env
-PORT=$(grep -E '^SEAP_PORT_PORTAIL=' .env | cut -d= -f2 || true)
+PORT=$(grep -E '^GAR_PORT_PORTAIL=' .env | cut -d= -f2 || true)
 PORT=${PORT:-18081}
 
 command -v cloudflared >/dev/null || { echo "cloudflared introuvable : brew install cloudflared"; exit 1; }
 command -v docker >/dev/null || { echo "Docker introuvable"; exit 1; }
 
-ecrire_env() { # ecrire_env [valeur] : remplace ou retire SEAP_URL_PUBLIQUE dans .env
-  grep -v '^SEAP_URL_PUBLIQUE=' .env > .env.tmp || true
-  [ -n "${1:-}" ] && echo "SEAP_URL_PUBLIQUE=$1" >> .env.tmp
+ecrire_env() { # ecrire_env [valeur] : remplace ou retire GAR_URL_PUBLIQUE dans .env
+  grep -v '^GAR_URL_PUBLIQUE=' .env > .env.tmp || true
+  [ -n "${1:-}" ] && echo "GAR_URL_PUBLIQUE=$1" >> .env.tmp
   cat .env.tmp > .env && rm -f .env.tmp
 }
 
@@ -29,7 +29,7 @@ if pgrep -f "cloudflared tunnel --no-autoupdate --url http://localhost:$PORT" >/
   sleep 1
 fi
 
-JOURNAL=$(mktemp -t seap-tunnel)
+JOURNAL=$(mktemp -t gar-tunnel)
 cloudflared tunnel --no-autoupdate --url "http://localhost:$PORT" > "$JOURNAL" 2>&1 &
 PID=$!
 
@@ -63,7 +63,7 @@ docker compose up -d
 echo "Attente de Keycloak et de l'API derrière le tunnel…"
 OK=0
 for i in $(seq 1 90); do
-  k=$(curl -s -o /dev/null -w '%{http_code}' "$URL/realms/seap-demo/.well-known/openid-configuration" || true)
+  k=$(curl -s -o /dev/null -w '%{http_code}' "$URL/realms/gar-demo/.well-known/openid-configuration" || true)
   a=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/public/organisations/demo" || true)
   if [ "$k" = 200 ] && [ "$a" = 200 ]; then OK=1; break; fi
   sleep 3
@@ -73,9 +73,9 @@ done
 cat <<FIN
 
 ============================================================
-  SEAP accessible en HTTPS : $URL
+  GAR accessible en HTTPS : $URL
 
-  Téléphone (SEAP Terrain) : menu ⋮ › Changer d'organisation
+  Téléphone (GAR-APP) : menu ⋮ › Changer d'organisation
      Portail : $URL
      Organisation : demo     Compte : agent.physique / demo
   Portail web : $URL  (ou http://localhost:$PORT)

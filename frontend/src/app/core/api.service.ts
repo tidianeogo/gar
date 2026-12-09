@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { ConfigService } from './config.service';
 import * as M from './modeles';
 
-/** Accès typé à l'API SEAP. */
+/** Accès typé à l'API GAR. */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   constructor(private http: HttpClient, private cfg: ConfigService) {}
@@ -41,6 +41,49 @@ export class ApiService {
   ajouterBudget(noeudId: string, f: object) { return this.http.post<{ id: string }>(this.u(`/api/noeuds/${noeudId}/budget`), f); }
   modifierBudget(id: string, f: object) { return this.http.patch<void>(this.u(`/api/budget/${id}`), f); }
   supprimerBudget(id: string) { return this.http.delete<void>(this.u(`/api/budget/${id}`)); }
+
+  // ---- cadre de performance
+  perfTableauDeBord() { return this.http.get<M.TableauBordPerf>(this.u('/api/performance/tableau-de-bord')); }
+  perfReferentiel() { return this.http.get<M.ReferentielPerf>(this.u('/api/performance/referentiel')); }
+  perfCreer(type: 'objectifs' | 'resultats' | 'indicateurs', f: object) { return this.http.post<{ id: string; code: string }>(this.u(`/api/performance/${type}`), f); }
+  perfModifier(type: 'objectifs' | 'resultats' | 'indicateurs', id: string, f: object) { return this.http.patch<void>(this.u(`/api/performance/${type}/${id}`), f); }
+  perfTransition(type: string, id: string, action: string, f: object = {}) { return this.http.post<void>(this.u(`/api/performance/${type}/${id}/${action}`), f); }
+  perfCampagnes() { return this.http.get<M.CampagneVue[]>(this.u('/api/performance/campagnes')); }
+  perfChangerPhase(exercice: number, phase: string) { return this.http.put<M.CampagneVue>(this.u(`/api/performance/campagnes/${exercice}/phase`), { phase }); }
+  perfCmr(campagne?: number | null) { return this.http.get<M.SyntheseCmr>(this.u('/api/performance/cmr'), { params: this.p({ campagne: campagne?.toString() }) }); }
+  perfCmrProgramme(id: string, campagne?: number | null) { return this.http.get<M.ProgrammeCmr>(this.u(`/api/performance/cmr/programmes/${id}`), { params: this.p({ campagne: campagne?.toString() }) }); }
+  perfCibles(actionId: string, campagne: number, lignes: object[]) { return this.http.put<void>(this.u(`/api/performance/cmr/actions/${actionId}/cibles`), lignes, { params: this.p({ campagne: String(campagne) }) }); }
+  perfComplements(actionId: string, campagne: number, lignes: object[]) { return this.http.put<void>(this.u(`/api/performance/cmr/actions/${actionId}/complements`), lignes, { params: this.p({ campagne: String(campagne) }) }); }
+  perfTransitionCmr(actionId: string, objet: string, quoi: string, campagne: number, motif?: string) { return this.http.post<M.EtatVue>(this.u(`/api/performance/cmr/actions/${actionId}/${objet}/${quoi}`), { motif }, { params: this.p({ campagne: String(campagne) }) }); }
+  perfVersions(programmeId: string, exercice?: number | null) { return this.http.get<M.Versions>(this.u(`/api/performance/suivi/programmes/${programmeId}/versions`), { params: this.p({ exercice: exercice?.toString() }) }); }
+  perfCloturerVersion(programmeId: string, exercice: number) { return this.http.post<{ version: M.VersionVue; avertissements: string[] }>(this.u(`/api/performance/suivi/programmes/${programmeId}/versions/cloturer`), {}, { params: this.p({ exercice: String(exercice) }) }); }
+  perfOuvrirVersion(programmeId: string, exercice: number) { return this.http.post<{ version: M.VersionVue; avertissements: string[] }>(this.u(`/api/performance/suivi/programmes/${programmeId}/versions`), {}, { params: this.p({ exercice: String(exercice) }) }); }
+  perfSuivi(programmeId: string, exercice?: number | null, version?: number | null) { return this.http.get<M.SuiviProgramme>(this.u(`/api/performance/suivi/programmes/${programmeId}`), { params: this.p({ exercice: exercice?.toString(), version: version?.toString() }) }); }
+  perfSaisirSuivi(actionId: string, exercice: number, f: object) { return this.http.put<M.ActionSuivi>(this.u(`/api/performance/suivi/actions/${actionId}`), f, { params: this.p({ exercice: String(exercice) }) }); }
+  perfTransitionSuivi(actionId: string, quoi: string, exercice: number, motif?: string) { return this.http.post<M.ActionSuivi>(this.u(`/api/performance/suivi/actions/${actionId}/${quoi}`), { motif }, { params: this.p({ exercice: String(exercice) }) }); }
+  // ---- rédaction des documents
+  documents(campagne?: number | null) { return this.http.get<M.DocumentsCampagne>(this.u('/api/redaction/documents'), { params: this.p({ campagne: campagne?.toString() }) }); }
+  ouvrirDocuments(campagne: number) { return this.http.post<{ campagne: number; crees: string[] }>(this.u('/api/redaction/documents/ouvrir'), {}, { params: this.p({ campagne: String(campagne) }) }); }
+  document(id: string) { return this.http.get<M.DocumentVue>(this.u(`/api/redaction/documents/${id}`)); }
+  transitionDocument(id: string, quoi: string, motif?: string) { return this.http.post<M.DocumentVue>(this.u(`/api/redaction/documents/${id}/${quoi}`), { motif }); }
+  exportDocument(id: string, format: 'pdf' | 'docx') { return this.http.get(this.u(`/api/redaction/documents/${id}/export`), { params: this.p({ format }), responseType: 'blob', observe: 'response' }); }
+  commenterDocument(id: string, sectionId: string | null, texte: string) { return this.http.post<void>(this.u(`/api/redaction/documents/${id}/commentaires`), { sectionId, texte }); }
+  traiterCommentaire(id: string) { return this.http.post<void>(this.u(`/api/redaction/commentaires/${id}/traiter`), {}); }
+  enregistrerSection(id: string, contenu: string) { return this.http.put<void>(this.u(`/api/redaction/sections/${id}`), { contenu }); }
+  transitionSection(id: string, quoi: string, motif?: string) { return this.http.post<void>(this.u(`/api/redaction/sections/${id}/${quoi}`), { motif }); }
+  reattribuerSection(id: string, utilisateurId: string) { return this.http.put<void>(this.u(`/api/redaction/sections/${id}/redacteur`), { utilisateurId }); }
+  ajouterTableau(sectionId: string, code: string, parametres: Record<string, string> = {}) { return this.http.post<void>(this.u(`/api/redaction/sections/${sectionId}/tableaux`), { code, parametres }); }
+  retirerTableau(id: string) { return this.http.delete<void>(this.u(`/api/redaction/tableaux/${id}`)); }
+  gabarits() { return this.http.get<M.GabaritsVue>(this.u('/api/redaction/gabarits')); }
+  nouveauGabarit(type: string) { return this.http.post<M.GabaritVue>(this.u('/api/redaction/gabarits'), {}, { params: this.p({ type }) }); }
+  modifierGabarit(id: string, campagneDebut: number, sections: object[]) { return this.http.put<M.GabaritVue>(this.u(`/api/redaction/gabarits/${id}`), { campagneDebut, sections }); }
+  activerGabarit(id: string) { return this.http.post<M.GabaritVue>(this.u(`/api/redaction/gabarits/${id}/activer`), {}); }
+
+  // ---- travail
+  validationsGar() { return this.http.get<M.ValidationAttente[]>(this.u('/api/travail/validations')); }
+  historiqueGar(objet?: string | null, q?: string | null) { return this.http.get<M.EvenementGar[]>(this.u('/api/travail/historique'), { params: this.p({ objet, q }) }); }
+
+  perfSyntheseIndicateurs(programmeId: string, exercice?: number | null) { return this.http.get<M.SyntheseIndicateurs>(this.u(`/api/performance/synthese-indicateurs/${programmeId}`), { params: this.p({ exercice: exercice?.toString() }) }); }
 
   // ---- saisies et validation
   taches(periodeId?: string | null) { return this.http.get<M.Tache[]>(this.u('/api/saisies/taches'), { params: this.p({ periodeId }) }); }
@@ -140,7 +183,7 @@ export class ApiService {
 export function messageErreur(e: unknown): string {
   const x = e as { error?: { detail?: string; message?: string }; status?: number; message?: string };
   if (x?.error?.detail) return x.error.detail;
-  if (x?.status === 0) return 'Le serveur SEAP est injoignable.';
+  if (x?.status === 0) return 'Le serveur GAR est injoignable.';
   if (x?.status === 403) return 'Action non autorisée pour votre profil.';
   return x?.error?.message || x?.message || 'Erreur inattendue';
 }

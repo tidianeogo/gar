@@ -11,7 +11,7 @@ interface ReunionEdit { id: string; statut: string; dateTenue: string | null; li
 
 /** Onglet « Gouvernance » d'un nœud : comités, calendrier des réunions, documents obligatoires, régularité. */
 @Component({
-  selector: 'seap-gouvernance-noeud',
+  selector: 'gar-gouvernance-noeud',
   standalone: true,
   imports: [FormsModule, DatePipe, PctPipe, LibellePipe, PiecesComponent],
   template: `
@@ -73,7 +73,7 @@ interface ReunionEdit { id: string; statut: string; dateTenue: string | null; li
                     @if (r.decisions) { <p class="petit pre"><strong>Décisions</strong><br>{{ r.decisions }}</p> }
                   }
                   <h4 style="margin-top:12px">Documents</h4>
-                  <seap-pieces [pieces]="r.pieces" objetType="REUNION" [objetId]="r.id" [modifiable]="c.peutGerer && r.statut !== 'ANNULEE'"
+                  <gar-pieces [pieces]="r.pieces" objetType="REUNION" [objetId]="r.id" [modifiable]="c.peutGerer && r.statut !== 'ANNULEE'"
                                [categories]="categoriesPour(c)" (change)="charger()" />
                 </td></tr>
               }

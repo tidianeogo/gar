@@ -1,25 +1,32 @@
 /* =====================================================================
-   SEAP · système visuel
-   Inspiré de l'univers d'Inclusive IT (encre marine, accents cyan → violet,
-   titres géométriques légers, texte très lisible, angles droits, filets fins),
-   sans reprendre sa marque.
+   GAR · système visuel
+   Famille visuelle du SIGIF : gris anthracite, accents orange, vert et jaune
+   (trois arcs de la marque), titres géométriques, texte très lisible,
+   angles droits, filets fins.
    ===================================================================== */
 
 :root {
-  --encre: #0e0e47;
-  --encre-2: #3e4a5e;
-  --encre-3: #5a6478;
-  --encre-4: #8a96a8;
-  --filet: rgba(14, 14, 71, 0.12);
-  --filet-fort: rgba(14, 14, 71, 0.22);
+  /* Couleurs de la marque (logo SIGIF) : décoratives, jamais seules pour du texte sur blanc. */
+  --orange-marque: #ff6011;
+  --vert-marque: #5de30f;
+  --jaune-marque: #f1cf11;
+  --gris-marque: #5d5f62;
+
+  --encre: #2e3033;
+  --encre-2: #45484c;
+  --encre-3: #5d5f62;
+  --encre-4: #8c8f93;
+  --filet: rgba(46, 48, 51, 0.12);
+  --filet-fort: rgba(46, 48, 51, 0.24);
   --fond: #ffffff;
-  --surface: #f5f7fb;
-  --surface-2: #e9eef5;
-  --bleu: #1565d8;
-  --bleu-vif: #1886ff;
-  --cyan: #00d7fc;
-  --violet: #9175fd;
-  --degrade: linear-gradient(90deg, var(--cyan), var(--violet));
+  --surface: #f6f6f4;
+  --surface-2: #ececea;
+  /* Action principale : orange assombri pour garder un contraste AA avec le blanc. */
+  --bleu: #c2410c;
+  --bleu-vif: #ff6011;
+  --cyan: #f1cf11;
+  --violet: #5de30f;
+  --degrade: linear-gradient(90deg, var(--orange-marque), var(--jaune-marque), var(--vert-marque));
 
   --ok: #13865a;
   --ok-fond: #e3f4ec;
@@ -174,7 +181,7 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 .vide { padding: 32px; text-align: center; color: var(--encre-3); border: 1px dashed var(--filet-fort); }
 
 /* ---------------------------------------------------------------- fenêtre modale */
-.voile { position: fixed; inset: 0; background: rgba(14, 14, 71, .45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 50; overflow-y: auto; }
+.voile { position: fixed; inset: 0; background: rgba(46, 48, 51, .45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 50; overflow-y: auto; }
 .modale { background: #fff; width: 100%; max-width: 640px; padding: 28px; position: relative; }
 .modale.large { max-width: 920px; }
 .modale h2 { margin-bottom: 18px; }
@@ -190,3 +197,69 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
   h1 { font-size: 27px; }
   .kpi .valeur { font-size: 30px; }
 }
+
+/* ---------------------------------------------------------------- GAR : cadre de performance */
+.pastille.VERT { background: var(--ok-fond); color: var(--ok); }
+.pastille.ROUGE { background: var(--critique-fond); color: var(--critique); }
+.pastille.ORANGE { background: var(--vigilance-fond); color: var(--vigilance); }
+.pastille.PROPOSE, .pastille.VALIDE_SECTORIEL { background: var(--verifier-fond); color: var(--verifier); }
+.pastille.OBSOLETE { background: var(--neutre-fond); color: var(--encre-4); }
+.arbre-perf { list-style: none; margin: 0; padding: 0; }
+.arbre-perf ul { list-style: none; margin: 0 0 0 22px; padding: 0 0 0 14px; border-left: 1px solid var(--filet); }
+.arbre-perf li { margin: 0; }
+.ligne-perf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--filet); }
+.ligne-perf .code { font-family: var(--titre); font-weight: 500; min-width: 92px; }
+.ligne-perf .lib { flex: 1 1 260px; min-width: 0; }
+.ligne-perf .outils { display: flex; flex-wrap: wrap; gap: 6px; }
+.ligne-perf.obsolete .lib { color: var(--encre-4); text-decoration: line-through; }
+.type-perf { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--encre-3); min-width: 30px; }
+.cadran { border: 1px solid var(--filet); margin-bottom: 24px; }
+.cadran > .tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 14px 18px; background: var(--surface); }
+.cadran > .corps { padding: 14px 18px; }
+.saisie-num { width: 96px; text-align: right; padding: 5px 6px; }
+.triangle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--filet); border-left: 1px solid var(--filet); }
+.triangle > div { border-right: 1px solid var(--filet); border-bottom: 1px solid var(--filet); padding: 12px 14px; }
+.triangle .axe { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--encre-3); margin-bottom: 6px; }
+@media (max-width: 760px) { .triangle { grid-template-columns: 1fr; } .saisie-num { width: 76px; } }
+.panneau-credits { border-left: 3px solid var(--violet); background: var(--surface); padding: 12px 16px; }
+.fige { background: var(--surface); color: var(--encre-3); }
+
+/* CMR : crédits AE / CP alignés sur les colonnes des cibles */
+.credits-cmr td { background: var(--surface); font-size: 12.5px; }
+.credits-cmr tr.programme td { font-style: italic; }
+.credits-cmr tr:last-child td { border-bottom: 2px solid var(--filet-fort); }
+
+/* ---------------------------------------------------------------- rédaction des documents (E-DOC) */
+.pastille.INTEGREE, .pastille.TRANSMIS, .pastille.VERROUILLE, .pastille.ACTIVE { background: var(--ok-fond); color: var(--ok); }
+.pastille.NON_COMMENCEE, .pastille.RETIRE { background: var(--neutre-fond); color: var(--encre-4); }
+.redaction { display: grid; grid-template-columns: 260px minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+@media (max-width: 1600px) { .redaction { grid-template-columns: 240px minmax(0, 1fr); } .redaction .volet { grid-column: 2; } }
+.tableau-doc table { min-width: 640px; }
+@media (max-width: 800px) { .redaction { grid-template-columns: 1fr; } }
+.plan { border: 1px solid var(--filet); position: sticky; top: 12px; max-height: 85vh; overflow-y: auto; }
+.plan button { display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--filet); padding: 9px 12px; cursor: pointer; font-family: var(--texte); font-size: 13px; color: var(--encre-2); }
+.plan button.actif { background: var(--surface); color: var(--encre); font-weight: 700; border-left: 3px solid var(--orange-marque); }
+.plan .etat { display: block; margin-top: 3px; font-size: 11px; color: var(--encre-4); }
+.consigne { background: var(--surface); padding: 10px 14px; font-size: 13px; color: var(--encre-3); margin-bottom: 12px; border-left: 3px solid var(--jaune-marque); }
+.barre-outils { display: flex; gap: 4px; border: 1px solid var(--filet); border-bottom: none; padding: 4px; background: var(--surface); }
+.barre-outils button { background: #fff; border: 1px solid var(--filet); min-width: 30px; padding: 3px 8px; cursor: pointer; font-size: 13px; }
+.editeur { min-height: 220px; border: 1px solid var(--filet-fort); padding: 14px 16px; background: #fff; line-height: 1.55; outline: none; }
+.editeur:focus { border-color: var(--orange-marque); }
+.editeur.lecture { background: var(--surface); border-color: var(--filet); min-height: 60px; }
+.tableau-doc { margin: 14px 0; border: 1px solid var(--filet); }
+.tableau-doc .tete-tab { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface); font-size: 13px; }
+.tableau-doc table { font-size: 12px; }
+.tableau-doc tr.n0 td { font-weight: 700; background: var(--surface-2); }
+.tableau-doc tr.n1 td:first-child { padding-left: 18px; }
+.tableau-doc tr.n2 td:first-child { padding-left: 32px; }
+.volet .bloc { border: 1px solid var(--filet); padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
+.volet .bloc h4 { margin-bottom: 8px; font-size: 15px; }
+.controle { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+.controle .marque { font-weight: 700; width: 14px; }
+.controle.ok .marque { color: var(--ok); }
+.controle.ko.BLOQUANT .marque { color: var(--critique); }
+.controle.ko.AVERTISSEMENT .marque { color: var(--vigilance); }
+.commentaire { border-top: 1px solid var(--filet); padding: 6px 0; }
+.commentaire.TRAITE { opacity: .6; }
+.nav .pied-campagne { padding: 10px 20px; font-size: 12px; color: rgba(255,255,255,.75); border-top: 1px solid rgba(255,255,255,.12); }
+.nav .compteur { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 9px; background: var(--orange-marque); color: #fff; font-size: 11px; text-align: center; }

@@ -7,7 +7,7 @@ import { LibellePipe } from '../../shared/format.pipes';
 
 /** Console de l'opérateur de la plateforme : organisations clientes (un realm Keycloak chacune), isolement, quotas. */
 @Component({
-  selector: 'seap-plateforme',
+  selector: 'gar-plateforme',
   standalone: true,
   imports: [FormsModule, LibellePipe, DatePipe],
   template: `
@@ -64,7 +64,7 @@ import { LibellePipe } from '../../shared/format.pipes';
         <button class="fermer" (click)="form.set(null)">×</button>
         <h2>Nouvelle organisation</h2>
         <div class="grille-form">
-          <div class="champ"><label>Code (realm seap-…)</label><input [(ngModel)]="f.code" placeholder="ex. min-sante"></div>
+          <div class="champ"><label>Code (realm gar-…)</label><input [(ngModel)]="f.code" placeholder="ex. min-sante"></div>
           <div class="champ"><label>Nom</label><input [(ngModel)]="f.nom"></div>
           <div class="champ"><label>Type</label><select [(ngModel)]="f.type">
             <option value="ADMINISTRATION_PUBLIQUE">Administration publique</option><option value="ENTREPRISE_PUBLIQUE">Entreprise publique</option>

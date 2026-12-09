@@ -7,7 +7,7 @@ import { IebPipe, LibellePipe, PctPipe } from '../../shared/format.pipes';
 
 /** Vue ascendante (bottom-up) : comment chaque élément confié contribue jusqu'à l'objectif stratégique. */
 @Component({
-  selector: 'seap-contribution',
+  selector: 'gar-contribution',
   standalone: true,
   imports: [RouterLink, PctPipe, IebPipe, LibellePipe],
   template: `

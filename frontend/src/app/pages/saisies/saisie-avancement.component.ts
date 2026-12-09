@@ -10,7 +10,7 @@ import { ValidationsHistoComponent } from '../../shared/validations-histo.compon
 
 /** Saisie de l'avancement physique par l'agent physique : taux par phase ou jalons franchis. */
 @Component({
-  selector: 'seap-saisie-avancement',
+  selector: 'gar-saisie-avancement',
   standalone: true,
   imports: [FormsModule, RouterLink, PctPipe, LibellePipe, PiecesComponent, ValidationsHistoComponent],
   template: `
@@ -72,12 +72,12 @@ import { ValidationsHistoComponent } from '../../shared/validations-histo.compon
         </div>
         <div class="section">
           <h3>Pièces justificatives</h3>
-          <seap-pieces [pieces]="d.pieces" objetType="AVANCEMENT" [objetId]="d.id" [modifiable]="d.modifiable" (change)="charger()" />
+          <gar-pieces [pieces]="d.pieces" objetType="AVANCEMENT" [objetId]="d.id" [modifiable]="d.modifiable" (change)="charger()" />
           @if (!d.id && d.modifiable) { <div class="aide">Enregistrez le brouillon pour pouvoir joindre des pièces.</div> }
         </div>
       </div>
 
-      @if (d.validations.length) { <div class="section"><h3>Circuit de validation</h3><seap-validations-histo [validations]="d.validations" /></div> }
+      @if (d.validations.length) { <div class="section"><h3>Circuit de validation</h3><gar-validations-histo [validations]="d.validations" /></div> }
 
       @if (d.modifiable) {
         <div class="actions">
