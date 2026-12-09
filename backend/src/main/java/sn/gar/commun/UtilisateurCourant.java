@@ -86,4 +86,10 @@ public class UtilisateurCourant {
     }
 
     public UUID id() { return utilisateur().getId(); }
+
+    /** Identifiant de l'utilisateur connecté, ou null pour un traitement système (changement de phase, démonstration). */
+    public UUID utilisateurOuNull() {
+        if (jwt() == null) return null;
+        try { return id(); } catch (ApiException e) { return null; }
+    }
 }

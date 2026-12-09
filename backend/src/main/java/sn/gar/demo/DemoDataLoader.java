@@ -60,6 +60,7 @@ public class DemoDataLoader implements ApplicationRunner {
     private final TransactionTemplate tx;
     private final DemoGouvernance gouvernance;
     private final DemoPerformance performance;
+    private final DemoRedaction redaction;
 
     private final Map<String, Utilisateur> u = new HashMap<>();
 
@@ -71,9 +72,10 @@ public class DemoDataLoader implements ApplicationRunner {
                           DeclAvancementRepository declAv, LigneAvancementRepository lignesAv, JalonFranchiRepository franchis,
                           DeclDecaissementRepository declDec, ValidationRepository validations,
                           ConsolidationService consolidation, PlatformTransactionManager tm, DemoGouvernance gouvernance,
-                          DemoPerformance performance) {
+                          DemoPerformance performance, DemoRedaction redaction) {
         this.gouvernance = gouvernance;
         this.performance = performance;
+        this.redaction = redaction;
         this.tenants = tenants; this.registry = registry; this.provisioning = provisioning; this.utilisateurs = utilisateurs;
         this.unites = unites; this.affectations = affectations; this.niveaux = niveaux; this.modeles = modeles;
         this.phasesModele = phasesModele; this.noeuds = noeuds; this.phases = phases; this.jalons = jalons;
@@ -92,6 +94,11 @@ public class DemoDataLoader implements ApplicationRunner {
                     LOG.info("Ajout du cadre de performance de démonstration…");
                     try { tx.executeWithoutResult(s -> performance.peupler()); }
                     catch (RuntimeException e) { LOG.warn("Cadre de performance de démonstration non ajouté (comptes de démonstration antérieurs ?) : {}", e.toString()); }
+                }
+                if (Boolean.TRUE.equals(tx.execute(s -> performance.present())) && !Boolean.TRUE.equals(tx.execute(s -> redaction.present()))) {
+                    LOG.info("Ajout des documents de démonstration (DPPD, PAP, recueil)…");
+                    try { tx.executeWithoutResult(s -> redaction.peupler()); }
+                    catch (RuntimeException e) { LOG.warn("Documents de démonstration non ajoutés : {}", e.toString()); }
                 }
                 if (Boolean.TRUE.equals(tx.execute(s -> gouvernance.present()))) {
                     LOG.info("Organisation de démonstration déjà présente");
@@ -121,6 +128,7 @@ public class DemoDataLoader implements ApplicationRunner {
             tx.executeWithoutResult(s -> gouvernance.peupler());
             tx.executeWithoutResult(s -> consolidation.recalculerToutesPeriodes());
             tx.executeWithoutResult(s -> performance.peupler());
+            tx.executeWithoutResult(s -> redaction.peupler());
             return null;
         });
         registry.invalider();

@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@Order(1)
 class PerformanceIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

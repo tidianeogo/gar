@@ -46,16 +46,18 @@ public class CmrService {
     private final AuditService audit;
     private final UtilisateurCourant courant;
     private final ObjectMapper json;
+    private final org.springframework.context.ApplicationEventPublisher evenements;
 
     public CmrService(CampagneCmrRepository campagnes, CibleRepository cibles, ComplementIndicateurRepository complements,
                       SuiviIndicateurRepository suivis, ActionObjectifRepository rattachements, HistoriquePerfRepository historiques,
                       NoeudRepository noeuds, ReferentielPerfService referentiel, WorkflowSaisiePerf workflow,
                       ExecutionBudgetaire execution, HabilitationsPerf hab, AuditService audit, UtilisateurCourant courant,
-                      ObjectMapper json) {
+                      ObjectMapper json, org.springframework.context.ApplicationEventPublisher evenements) {
         this.campagnes = campagnes; this.cibles = cibles; this.complements = complements; this.suivis = suivis;
         this.rattachements = rattachements; this.historiques = historiques; this.noeuds = noeuds; this.referentiel = referentiel;
         this.workflow = workflow; this.execution = execution; this.hab = hab; this.audit = audit; this.courant = courant;
         this.json = json;
+        this.evenements = evenements;
     }
 
     // ================================================================ campagnes
@@ -103,6 +105,7 @@ public class CmrService {
         c.setModifieLe(OffsetDateTime.now());
         campagnes.save(c);
         audit.tracer("CAMPAGNE_PHASE", "CAMPAGNE_CMR", c.getId(), "Campagne " + exercice + " : " + avant + " → " + phase);
+        evenements.publishEvent(new PhaseCampagneChangee(exercice, avant, phase));
         return vue(c);
     }
 
