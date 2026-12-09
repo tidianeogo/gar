@@ -13,9 +13,9 @@ import java.util.function.Consumer;
 import static sn.gar.performance.HabilitationsPerf.*;
 
 /**
- * Circuits de validation des saisies d'une action (UC-PERF-09, RACI PO-PERF-05 et 06) : cibles et compléments
+ * Circuits de validation des saisies d'une action (CG-PERF-09, circuits CIR-03 à CIR-05) : cibles et compléments
  * d'une campagne, suivi d'une version trimestrielle. Les étapes sont décrites par {@link Circuit} ; rejet et retour
- * pour correction renvoient en brouillon. Chaque transition est horodatée, attribuée et journalisée (PERF-14).
+ * pour correction renvoient en brouillon. Chaque transition est horodatée, attribuée et journalisée (R-PERF-014).
  */
 @Component
 public class WorkflowSaisiePerf {
@@ -72,7 +72,7 @@ public class WorkflowSaisiePerf {
         return peutAvancer(objet, action, etat(objet, action.getId(), exercice, version).getEtat());
     }
 
-    /** Libellé de l'étape à franchir (« Contrôler (CPROG) »…), ou null. */
+    /** Libellé de l'étape à franchir (« Valider (CPROG) »…), ou null. */
     public static String prochaineEtape(String objet, String etat) {
         return Circuit.de(objet).etape(etat).map(x -> x.libelle() + " (" + x.acteur() + ")").orElse(null);
     }
@@ -97,7 +97,7 @@ public class WorkflowSaisiePerf {
                 if (!peutSoumettre(objet, action)) throw ApiException.interdit("Votre profil ne permet pas de soumettre cette saisie");
                 hab.exigerEtat(e.getEtat(), BROUILLON, "Seule une saisie en brouillon peut être soumise");
                 controleSoumission.accept(e);
-                e.setEtat(SOUMIS);
+                e.setEtat(c.etatSoumission(p -> hab.peut(action, p)));
                 e.setSoumisLe(OffsetDateTime.now());
                 if (e.getAuteurId() == null) e.setAuteurId(hab.moi());
                 e.setMotif(null);
@@ -114,6 +114,7 @@ public class WorkflowSaisiePerf {
                     hab.exigerAutreQueValideurPrecedent(e.getValidePar());
                     controleEtape.accept(e, x);
                     e.setEtat(x.vers());
+                    if (SOUMIS.equals(x.vers())) e.setSoumisLe(OffsetDateTime.now());
                     e.setValidePar(hab.moi());
                     e.setValideLe(OffsetDateTime.now());
                 } else {

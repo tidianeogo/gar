@@ -20,13 +20,14 @@ import static sn.gar.performance.WorkflowSaisiePerf.CIBLES;
 import static sn.gar.performance.WorkflowSaisiePerf.COMPLEMENTS;
 
 /**
- * Cadre de mesure des résultats (UC-PERF-03, UC-PERF-05 ; écrans E-02 et E-03) : campagnes et phases du calendrier,
- * cibles pluriannuelles par action, compléments des indicateurs et CMR valorisé (cibles en regard des crédits).
+ * Cadre de mesure des résultats (spécification v0.2, UC-PERF-03 à 05 ; écrans E-CMR-02) : campagnes et phases du
+ * calendrier (pilotées par la DPB), cibles pluriannuelles par action, compléments des indicateurs et CMR valorisé
+ * (cibles en regard des crédits AE / CP lus du MS Crédits).
  */
 @Service
 public class CmrService {
     /** Phases du calendrier budgétaire, dans l'ordre (chapitre 6). */
-    public static final List<String> PHASES = List.of("CADRE_STRATEGIQUE", "VERSION_INITIALE", "VERSION_ACTUALISEE", "VERSION_PLF", "VERSION_LFI");
+    public static final List<String> PHASES = List.of("ACTUALISATION_REFERENTIEL", "VERSION_INITIALE", "VERSION_ACTUALISEE", "VERSION_PLF", "VERSION_LFI");
     public static final Set<String> PHASES_SAISIE = Set.of("VERSION_INITIALE", "VERSION_ACTUALISEE");
     public static final List<String> TYPES_COMPLEMENTS = List.of("AXE_PND", "MODE_CALCUL", "METHODE_COLLECTE", "SOURCE_DONNEES",
             "PERIODICITE_COLLECTE", "RESPONSABLE_COLLECTE");
@@ -62,7 +63,7 @@ public class CmrService {
     public record CampagneVue(int exercice, String phase, int rangPhase, boolean saisieOuverte, OffsetDateTime modifieLe,
                               boolean peutChangerPhase, List<String> phases) {}
 
-    /** Campagne de l'année en cours, créée au besoin en phase « Cadre stratégique ». */
+    /** Campagne de l'année en cours, créée au besoin en phase « Actualisation du référentiel ». */
     @Transactional
     public CampagneCmr campagne(Integer exercice) {
         int e = exercice != null ? exercice : LocalDate.now().getYear();
@@ -85,14 +86,14 @@ public class CmrService {
     }
 
     private boolean peutChangerPhase() {
-        // Calendrier budgétaire national : phases de la campagne pilotées par la DGB / DPB.
-        return hab.peutGlobal(Permission.VALIDER_CENTRAL) || courant.rolesRealm().contains("ADMIN_FONCTIONNEL");
+        // Calendrier budgétaire national : campagnes et phases pilotées par la DPB.
+        return hab.peutGlobal(Permission.PILOTER_CAMPAGNE) || courant.rolesRealm().contains("ADMIN_FONCTIONNEL");
     }
 
     /** Changement de phase : un instantané du CMR est conservé pour comparer les situations (historisation). */
     @Transactional
     public CampagneVue changerPhase(int exercice, String phase) {
-        if (!peutChangerPhase()) throw ApiException.interdit("Seules la DGB / DPB et l'administration fonctionnelle changent la phase de la campagne");
+        if (!peutChangerPhase()) throw ApiException.interdit("Seules la DPB et l'administration fonctionnelle changent la phase de la campagne");
         if (!PHASES.contains(phase)) throw ApiException.invalide("Phase inconnue : " + phase);
         CampagneCmr c = campagne(exercice);
         String avant = c.getPhase();
@@ -186,12 +187,12 @@ public class CmrService {
                                 String periodiciteMesure, BigDecimal poids, CibleVue cible, Map<String, String> complements) {}
     public record ResultatCmr(UUID id, String code, String libelle, List<IndicateurCmr> indicateurs) {}
     /**
-     * validerCibles / validerComplements : franchir l'étape en attente ; arbitrerCibles : le RPROG modifie les cibles retenues
-     * pendant l'arbitrage (état CONTROLE).
+     * validerCibles / validerComplements : franchir l'étape en attente ; reprendreCibles : le RPROG ajuste les propositions
+     * du RACTION (état PROPOSÉ) avant de les soumettre au CPROG.
      */
     public record DroitsAction(boolean saisirCibles, boolean proposerCibles, boolean saisirComplements,
                                boolean validerCibles, boolean validerComplements, boolean retourner,
-                               boolean soumettreCibles, boolean arbitrerCibles) {}
+                               boolean soumettreCibles, boolean reprendreCibles) {}
     public record ActionCmr(UUID id, String code, String libelle, String objectifSpecifiqueCode, String objectifSpecifique,
                             List<ResultatCmr> resultats, EtatVue cibles, EtatVue complements, DroitsAction droits,
                             List<sn.gar.credits.Credits> credits) {}
@@ -245,7 +246,7 @@ public class CmrService {
         DroitsAction d = new DroitsAction(hab.peut(a, Permission.SAISIR_CIBLES), hab.peut(a, Permission.PROPOSER_CIBLES),
                 hab.peut(a, Permission.SAISIR_COMPLEMENTS), workflow.peutAvancer(CIBLES, a, ec.getEtat()),
                 workflow.peutAvancer(COMPLEMENTS, a, n, -1), hab.peut(a, Permission.RETOURNER_PERF) || workflow.peutAvancer(CIBLES, a, ec.getEtat()),
-                workflow.peutSoumettre(CIBLES, a), CONTROLE.equals(ec.getEtat()) && hab.peut(a, Permission.ARBITRER_CIBLES));
+                workflow.peutSoumettre(CIBLES, a), PROPOSE.equals(ec.getEtat()) && hab.peut(a, Permission.SAISIR_CIBLES));
         return new ActionCmr(a.getId(), a.getCode(), a.getLibelle(), os == null ? null : os.getCode(), os == null ? null : os.getLibelle(),
                 ras, etatVue(workflow.etat(CIBLES, a.getId(), n, -1)), etatVue(workflow.etat(COMPLEMENTS, a.getId(), n, -1)), d,
                 new ArrayList<>(execution.credits(a, annees).values()));
@@ -270,9 +271,8 @@ public class CmrService {
     public record ComplementForm(UUID indicateurId, String type, String texte) {}
 
     /**
-     * PO-PERF-05 : le RACTION dépose des pré-cibles (propositions) et les soumet ; le CPROG contrôle leur cohérence avec
-     * les AE / CP ; le RPROG arbitre en arrêtant les cibles retenues (modifiables pendant l'arbitrage, état CONTROLE) ;
-     * la DGB / DPB entérine. La CEP ou le RPROG peuvent aussi préparer directement les cibles en brouillon.
+     * CIR-03 : le RACTION propose des cibles (état PROPOSÉ à la soumission) ; le RPROG les reprend, les ajuste au besoin
+     * et les soumet au CPROG, validateur final. Le RPROG peut aussi saisir directement les cibles en brouillon.
      */
     @Transactional
     public void enregistrerCibles(UUID actionId, Integer exercice, List<CibleForm> lignes) {
@@ -283,10 +283,9 @@ public class CmrService {
         if (!titulaire && !hab.peut(a, Permission.PROPOSER_CIBLES))
             throw ApiException.interdit("Votre profil ne permet pas de saisir les cibles de cette action");
         EtatSaisiePerf etat = workflow.etat(CIBLES, a.getId(), c.getExercice(), -1);
-        boolean arbitrage = titulaire && CONTROLE.equals(etat.getEtat()) && hab.peut(a, Permission.ARBITRER_CIBLES);
+        boolean arbitrage = titulaire && PROPOSE.equals(etat.getEtat());
         if (arbitrage) {
-            // L'arbitrage ne change ni l'état ni l'auteur des propositions.
-            hab.exigerAutreQueValideurPrecedent(etat.getValidePar());
+            // La reprise par le RPROG ne change ni l'état ni l'auteur des propositions.
         } else if (titulaire) {
             workflow.avantSaisie(CIBLES, a.getId(), c.getExercice(), -1, "VERSION_ACTUALISEE".equals(c.getPhase()));
         } else {
@@ -371,14 +370,24 @@ public class CmrService {
                     throw ApiException.invalide("Compléments incomplets (axe du PND, mode de calcul, méthode et source de collecte au minimum) : " + String.join(", ", manquants));
             }
         }, (e, etape) -> {
-            // Arbitrage : le RPROG doit avoir arrêté les cibles retenues (référence, N+1 à N+3) de chaque indicateur.
-            if (CIBLES.equals(objet) && ARBITRE.equals(etape.vers())) {
+            // Avant la soumission au CPROG, le RPROG doit avoir arrêté les cibles retenues (référence, N+1 à N+3).
+            if (CIBLES.equals(objet) && PROPOSE.equals(etape.depuis())) {
                 List<Indicateur> inds = referentiel.indicateursAction(a.getId(), c.getExercice() + 1);
                 Map<UUID, Cible> cb = cibles(inds, c.getExercice());
                 List<String> manquants = new ArrayList<>();
-                for (Indicateur i : inds) if (cb.get(i.getId()) == null || !complete(cb.get(i.getId()))) manquants.add(i.getCode());
+                for (Indicateur i : inds) {
+                    Cible x = cb.get(i.getId());
+                    if (x != null && !complete(x)) {
+                        // Cibles non reprises par le RPROG : les propositions du RACTION sont retenues telles quelles.
+                        if (x.getCibleN1() == null) x.setCibleN1(x.getPropositionN1());
+                        if (x.getCibleN2() == null) x.setCibleN2(x.getPropositionN2());
+                        if (x.getCibleN3() == null) x.setCibleN3(x.getPropositionN3());
+                        cibles.save(x);
+                    }
+                    if (x == null || !complete(x)) manquants.add(i.getCode());
+                }
                 if (!manquants.isEmpty())
-                    throw ApiException.invalide("Arbitrage incomplet : cibles retenues à arrêter (référence, N+1, N+2, N+3) pour " + String.join(", ", manquants));
+                    throw ApiException.invalide("Cibles à arrêter avant la soumission au CPROG (référence, N+1, N+2, N+3) pour " + String.join(", ", manquants));
             }
         }));
     }

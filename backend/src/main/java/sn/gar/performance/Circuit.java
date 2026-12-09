@@ -5,46 +5,64 @@ import sn.gar.acces.RoleMetier.Permission;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import static sn.gar.performance.HabilitationsPerf.*;
 
 /**
- * Circuit de validation d'un objet du cadre de performance (RACI PO-PERF-01/02, 05 et 06) : BROUILLON › SOUMIS, puis
- * une suite d'étapes, chacune franchie par le détenteur d'une permission, jusqu'à VALIDE. Un acteur ne franchit jamais
- * une étape sur sa propre saisie ni deux étapes consécutives du même circuit.
+ * Circuit de validation d'un objet du cadre de performance (spécification v0.2, annexe 6, CIR-01 à CIR-05) :
+ * BROUILLON › (PROPOSÉ) › SOUMIS › VALIDÉ. Chaque étape est franchie par le détenteur d'une permission ; un acteur
+ * ne valide jamais sa propre saisie ni l'étape qui suit celle qu'il a franchie (R-PERF-013, casquette).
+ *
+ * @param soumettre        permissions qui autorisent la soumission
+ * @param soumissionDirecte permission qui soumet directement au validateur final (SOUMIS) ; sans elle, la soumission
+ *                          dépose une proposition (PROPOSÉ) que le RPROG reprend
  */
-public record Circuit(String nom, Set<Permission> soumettre, List<Etape> etapes) {
+public record Circuit(String nom, String code, Set<Permission> soumettre, Permission soumissionDirecte, List<Etape> etapes) {
 
     /** Étape : depuis l'état {@code depuis}, le détenteur de {@code permission} fait passer à {@code vers}. */
     public record Etape(String depuis, String vers, Permission permission, String libelle, String acteur) {}
 
-    /** Référentiels : validation sectorielle (RPROG / DAGE) puis centrale avec publication (DGB / DPB). */
-    public static final Circuit REFERENTIEL = new Circuit("REFERENTIEL", Set.of(Permission.ECRIRE_REFERENTIEL), List.of(
-            new Etape(SOUMIS, VALIDE_SECTORIEL, Permission.VALIDER_SECTORIEL, "Valider (niveau sectoriel)", "RPROG / DAGE"),
-            new Etape(VALIDE_SECTORIEL, VALIDE, Permission.VALIDER_CENTRAL, "Valider et publier", "DGB / DPB")));
+    private static final Etape VALIDATION_CPROG = new Etape(SOUMIS, VALIDE, Permission.VALIDER_CPROG, "Valider", "CPROG");
 
-    /** Cibles du PAP : pré-cibles du RACTION, contrôle AE/CP du CPROG, arbitrage du RPROG, entérinement de la DGB. */
-    public static final Circuit CIBLES = new Circuit(WorkflowSaisiePerf.CIBLES,
-            Set.of(Permission.PROPOSER_CIBLES, Permission.SAISIR_CIBLES), List.of(
-            new Etape(SOUMIS, CONTROLE, Permission.CONTROLER_PERF, "Contrôler (cohérence AE / CP)", "CPROG"),
-            new Etape(CONTROLE, ARBITRE, Permission.ARBITRER_CIBLES, "Arbitrer et arrêter les cibles", "RPROG"),
-            new Etape(ARBITRE, VALIDE, Permission.VALIDER_CENTRAL, "Entériner", "DGB / DPB")));
+    /** CIR-01 : objectifs spécifiques, résultats attendus, indicateurs ; CEP / RPROG › CPROG. */
+    public static final Circuit REFERENTIEL = new Circuit("REFERENTIEL", "CIR-01", Set.of(Permission.ECRIRE_REFERENTIEL), null,
+            List.of(VALIDATION_CPROG));
 
-    public static final Circuit COMPLEMENTS = new Circuit(WorkflowSaisiePerf.COMPLEMENTS, Set.of(Permission.SAISIR_COMPLEMENTS), List.of(
-            new Etape(SOUMIS, VALIDE, Permission.VALIDER_RPROG, "Valider", "RPROG")));
+    /** CIR-02 : objectifs généraux ; CEP / CGestion › CPROG (R-PERF-015). */
+    public static final Circuit OBJECTIF_GENERAL = new Circuit("OBJECTIF_GENERAL", "CIR-02", Set.of(Permission.ECRIRE_OBJECTIF_GENERAL), null,
+            List.of(VALIDATION_CPROG));
 
-    /** Suivi trimestriel : saisie du RACTION, contrôle de complétude du CPROG, validation du RPROG (transmis à la DGB). */
-    public static final Circuit SUIVI = new Circuit(WorkflowSaisiePerf.SUIVI, Set.of(Permission.SAISIR_SUIVI_PERF), List.of(
-            new Etape(SOUMIS, CONTROLE, Permission.CONTROLER_PERF, "Contrôler (complétude, écarts)", "CPROG"),
-            new Etape(CONTROLE, VALIDE, Permission.VALIDER_RPROG, "Valider", "RPROG")));
+    /** CIR-03 : cibles ; propositions du RACTION (PROPOSÉ) › cibles arrêtées et soumises par le RPROG › validation CPROG. */
+    public static final Circuit CIBLES = new Circuit(WorkflowSaisiePerf.CIBLES, "CIR-03",
+            Set.of(Permission.PROPOSER_CIBLES, Permission.SAISIR_CIBLES), Permission.SAISIR_CIBLES, List.of(
+            new Etape(PROPOSE, SOUMIS, Permission.SAISIR_CIBLES, "Arrêter les cibles et soumettre au CPROG", "RPROG"),
+            VALIDATION_CPROG));
+
+    /** CIR-04 : compléments des indicateurs ; RACTION › RPROG › CPROG (avec le CMR). */
+    public static final Circuit COMPLEMENTS = new Circuit(WorkflowSaisiePerf.COMPLEMENTS, "CIR-04",
+            Set.of(Permission.SAISIR_COMPLEMENTS, Permission.SAISIR_CIBLES), Permission.SAISIR_CIBLES, List.of(
+            new Etape(PROPOSE, SOUMIS, Permission.SAISIR_CIBLES, "Reprendre et soumettre au CPROG", "RPROG"),
+            VALIDATION_CPROG));
+
+    /** CIR-05 : suivi trimestriel ; RACTION › RPROG (clôture V4 par le CPROG à arbitrer, PO-PERF-07). */
+    public static final Circuit SUIVI = new Circuit(WorkflowSaisiePerf.SUIVI, "CIR-05", Set.of(Permission.SAISIR_SUIVI_PERF), null, List.of(
+            new Etape(SOUMIS, VALIDE, Permission.VALIDER_SUIVI, "Valider", "RPROG")));
 
     public static Circuit de(String objet) {
         return switch (objet) {
             case WorkflowSaisiePerf.CIBLES -> CIBLES;
             case WorkflowSaisiePerf.COMPLEMENTS -> COMPLEMENTS;
             case WorkflowSaisiePerf.SUIVI -> SUIVI;
+            case "OBJECTIF_GENERAL" -> OBJECTIF_GENERAL;
             default -> REFERENTIEL;
         };
+    }
+
+    /** État atteint à la soumission selon la casquette de l'auteur. */
+    public String etatSoumission(Predicate<Permission> peut) {
+        if (soumissionDirecte == null || peut.test(soumissionDirecte)) return SOUMIS;
+        return etapes.get(0).depuis();
     }
 
     /** Étape à franchir depuis l'état courant (aucune en brouillon ou une fois validé). */

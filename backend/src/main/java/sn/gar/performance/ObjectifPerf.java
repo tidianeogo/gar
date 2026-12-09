@@ -14,6 +14,7 @@ public class ObjectifPerf extends ElementReferentiel {
     private String type;
     private UUID programmeId;
     private UUID objectifGeneralId;
+    private String axePnd;
 
     public String getType() { return type; }
     public void setType(String v) { this.type = v; }
@@ -21,4 +22,6 @@ public class ObjectifPerf extends ElementReferentiel {
     public void setProgrammeId(UUID v) { this.programmeId = v; }
     public UUID getObjectifGeneralId() { return objectifGeneralId; }
     public void setObjectifGeneralId(UUID v) { this.objectifGeneralId = v; }
+    public String getAxePnd() { return axePnd; }
+    public void setAxePnd(String v) { this.axePnd = v; }
 }

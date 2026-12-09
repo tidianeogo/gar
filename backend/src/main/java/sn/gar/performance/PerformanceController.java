@@ -8,8 +8,8 @@ import sn.gar.resultats.NoeudRepository;
 import java.util.*;
 
 /**
- * API du module Cadre de performance (chapitre 9 du cahier des charges, préfixe /api/performance) :
- * référentiel (E-01), cadre de mesure des résultats (E-02, E-03), suivi de la performance (E-04) et synthèses (E-00).
+ * API du module Cadre de performance (spécification v0.2, préfixe /api/performance) : référentiel (E-CMR-01),
+ * consultation du CMR (E-CMR-02), cibles et compléments (E-CMR-03), suivi infra-annuel (E-CMR-04) et tableau de bord.
  */
 @RestController
 @RequestMapping("/api/performance")
@@ -29,14 +29,6 @@ public class PerformanceController {
 
     @GetMapping("/referentiel")
     public ReferentielPerfService.Referentiel referentiel() { return referentiel.lire(); }
-
-    public record VerrouForm(Integer exercice, boolean verrouille, String motif) {}
-
-    /** Verrouillage du référentiel d'un exercice par la DGB / DPB (PO-PERF-01/02). */
-    @PutMapping("/referentiel/verrou")
-    public ReferentielPerfService.VerrouVue verrouiller(@RequestBody VerrouForm f) {
-        return referentiel.verrouiller(f.exercice() != null ? f.exercice() : java.time.LocalDate.now().getYear(), f.verrouille(), f.motif());
-    }
 
     @PostMapping("/objectifs")
     public Map<String, Object> creerObjectif(@RequestBody ReferentielPerfService.ObjectifForm f) {
@@ -110,14 +102,22 @@ public class PerformanceController {
 
     // ---------------------------------------------------------------- suivi (E-04)
 
-    @GetMapping("/suivi/versions")
-    public SuiviPerfService.Versions versions(@RequestParam(required = false) Integer exercice) { return suivi.versions(exercice); }
+    @GetMapping("/suivi/programmes/{id}/versions")
+    public SuiviPerfService.Versions versions(@PathVariable UUID id, @RequestParam(required = false) Integer exercice) {
+        return suivi.versions(id, exercice);
+    }
 
-    @PostMapping("/suivi/versions")
-    public SuiviPerfService.Ouverture ouvrirVersion(@RequestParam(required = false) Integer exercice) { return suivi.ouvrirVersionSuivante(exercice); }
+    /** CG-PERF-06 : le RPROG ouvre la version suivante de son programme. */
+    @PostMapping("/suivi/programmes/{id}/versions")
+    public SuiviPerfService.Ouverture ouvrirVersion(@PathVariable UUID id, @RequestParam(required = false) Integer exercice) {
+        return suivi.ouvrirVersionSuivante(id, exercice);
+    }
 
-    @PostMapping("/suivi/versions/cloturer")
-    public SuiviPerfService.Ouverture cloturerVersion(@RequestParam(required = false) Integer exercice) { return suivi.cloturerVersion(exercice); }
+    /** Clôture de V4 en fin d'exercice (CPROG, PO-PERF-07). */
+    @PostMapping("/suivi/programmes/{id}/versions/cloturer")
+    public SuiviPerfService.Ouverture cloturerVersion(@PathVariable UUID id, @RequestParam(required = false) Integer exercice) {
+        return suivi.cloturerVersion(id, exercice);
+    }
 
     @GetMapping("/suivi/programmes/{id}")
     public SuiviPerfService.SuiviProgramme suiviProgramme(@PathVariable UUID id, @RequestParam(required = false) Integer exercice,
@@ -147,10 +147,10 @@ public class PerformanceController {
     // ---------------------------------------------------------------- tableau de bord (E-00)
 
     public record CompteEtats(int total, int brouillon, int soumis, int valide, int obsolete) {}
-    public record SuiviProgrammeResume(UUID id, String code, String libelle, int nbActions, int nbValidees,
-                                       int efficaces, int efficientes, int coherentes, int appreciees) {}
-    public record TableauBordPerf(Map<String, CompteEtats> referentiel, CmrService.SyntheseCmr cmr,
-                                  SuiviPerfService.Versions versions, List<SuiviProgrammeResume> suivi) {}
+    public record SuiviProgrammeResume(UUID id, String code, String libelle, SuiviPerfService.VersionVue version, int nbActions,
+                                       int nbValidees, int efficaces, int efficientes, int appreciees) {}
+    public record TableauBordPerf(Map<String, CompteEtats> referentiel, CmrService.SyntheseCmr cmr, int exercice,
+                                  List<SuiviProgrammeResume> suivi, ReferentielPerfService.GelVue gel) {}
 
     @GetMapping("/tableau-de-bord")
     @Transactional
@@ -162,24 +162,23 @@ public class PerformanceController {
         comptes.put("resultats", compter(r.resultats()));
         comptes.put("indicateurs", compter(r.indicateurs()));
         CmrService.SyntheseCmr s = cmr.synthese(null);
-        SuiviPerfService.Versions v = suivi.versions(exercice);
+        int e = exercice != null ? exercice : java.time.LocalDate.now().getYear();
         List<SuiviProgrammeResume> res = new ArrayList<>();
         for (Noeud p : noeuds.findByParentIdIsNullOrderByCodeAsc()) {
             if (!hab.peutVoir(p)) continue;
-            SuiviPerfService.SuiviProgramme sp = suivi.programme(p.getId(), v.exercice(), null);
-            int nv = 0, ef = 0, en = 0, co = 0, ap = 0;
+            SuiviPerfService.SuiviProgramme sp = suivi.programme(p.getId(), e, null);
+            int nv = 0, ef = 0, en = 0, ap = 0;
             for (SuiviPerfService.ActionSuivi a : sp.actions()) {
                 if (a.etat() != null && HabilitationsPerf.VALIDE.equals(a.etat().etat())) nv++;
-                // appréciée = au moins un indicateur mesuré sur le trimestre de la version (sinon les trois axes sont « non appréciés »)
+                // appréciée = au moins un indicateur mesuré sur le trimestre de la version (sinon les deux axes sont « non appréciés »)
                 if (a.appreciation() == null || a.appreciation().efficacite().statut() == null) continue;
                 ap++;
                 if (SuiviPerfService.VERT.equals(a.appreciation().efficacite().statut())) ef++;
                 if (SuiviPerfService.VERT.equals(a.appreciation().efficience().statut())) en++;
-                if (SuiviPerfService.VERT.equals(a.appreciation().coherence().statut())) co++;
             }
-            res.add(new SuiviProgrammeResume(p.getId(), p.getCode(), p.getLibelle(), sp.actions().size(), nv, ef, en, co, ap));
+            res.add(new SuiviProgrammeResume(p.getId(), p.getCode(), p.getLibelle(), sp.version(), sp.actions().size(), nv, ef, en, ap));
         }
-        return new TableauBordPerf(comptes, s, v, res);
+        return new TableauBordPerf(comptes, s, e, res, r.gel());
     }
 
     private static CompteEtats compter(List<ReferentielPerfService.ElementVue> l) {
@@ -188,7 +187,7 @@ public class PerformanceController {
             if ("OBSOLETE".equals(e.statut())) { ob++; continue; }
             switch (e.etat()) {
                 case HabilitationsPerf.BROUILLON -> b++;
-                case HabilitationsPerf.SOUMIS -> so++;
+                case HabilitationsPerf.SOUMIS, HabilitationsPerf.PROPOSE -> so++;
                 default -> va++;
             }
         }

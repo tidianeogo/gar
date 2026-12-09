@@ -35,6 +35,7 @@ public final class ParametresParDefaut {
     public static final String REFERENCE_TFIN = "perf_reference_tfin";
     public static final String COHERENCE_TOLERANCE = "perf_coherence_tolerance";
     public static final String COHERENCE_ALERTE = "perf_coherence_alerte";
+    public static final String CODE_MINISTERE = "code_ministere";
 
     public static final Map<String, Definition> CATALOGUE = new LinkedHashMap<>();
 
@@ -111,6 +112,12 @@ public final class ParametresParDefaut {
                 "Δ < −seuil : sur-consommation sans résultat, alerte critique (rouge). Δ > +seuil : sous-consommation avec bon résultat, alerte de sincérité / trésorerie (orange). "
                         + "Entre la tolérance et ce seuil : écart à surveiller (orange).",
                 "NOMBRE", "15", null, false));
+    }
+
+    static {
+        add(new Definition(CODE_MINISTERE, "Code du ministère (MS Référentiels)",
+                "Code du ministère porté par cette organisation, utilisé dans la codification des objectifs généraux (OG-<ministère>-nn) et sur les documents du GAR.",
+                "TEXTE", "\"00\"", null, false));
     }
 
     private static void add(Definition d) { CATALOGUE.put(d.cle(), d); }

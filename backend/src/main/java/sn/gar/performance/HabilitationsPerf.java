@@ -12,14 +12,14 @@ import sn.gar.resultats.NoeudRepository;
 import java.util.UUID;
 
 /**
- * Habilitations du cadre de performance (PERF-13) : consultation, écriture, soumission et validation,
+ * Habilitations du cadre de performance (R-PERF-013) : consultation, écriture, soumission et validation,
  * déduites des profils affectés ; un acteur ne valide jamais sa propre saisie, quelle que soit sa casquette.
  */
 @Component
 public class HabilitationsPerf {
     public static final String BROUILLON = "BROUILLON", SOUMIS = "SOUMIS", VALIDE = "VALIDE";
-    /** États intermédiaires des circuits de validation (voir {@link Circuit}). */
-    public static final String CONTROLE = "CONTROLE", ARBITRE = "ARBITRE", VALIDE_SECTORIEL = "VALIDE_SECTORIEL";
+    /** Proposition du RACTION, en attente de reprise par le RPROG (cibles et compléments, B.8.3). */
+    public static final String PROPOSE = "PROPOSE";
 
     private final PerimetreService perimetre;
     private final UtilisateurCourant courant;

@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Scénarios d'acceptation du module Cadre de performance (cahier des charges, chapitre 12) sur le jeu de démonstration.
+ * Scénarios d'acceptation du module Cadre de performance (spécification v0.2, circuits CIR-01 à CIR-05) sur le jeu de démonstration.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -69,125 +69,140 @@ class PerformanceIntegrationTest {
         JsonNode r = referentiel();
         assertThat(r.get("objectifs")).hasSizeGreaterThanOrEqualTo(5);
         assertThat(r.get("indicateurs")).hasSizeGreaterThanOrEqualTo(8);
-        assertThat(parCode(r.get("indicateurs"), "IND-1.2-02").get("details").get("periodiciteMesure").asText()).isEqualTo("SEMESTRIELLE");
+        assertThat(parCode(r.get("indicateurs"), "IND-1.2-1-02").get("details").get("periodiciteMesure").asText()).isEqualTo("SEMESTRIELLE");
         // Un RPROG ne voit que son programme
         JsonNode rp = get("/api/performance/referentiel", qui("rprog"));
         assertThat(rp.get("programmes")).hasSize(1);
+        // Objectifs généraux codifiés OG-<ministère>-nn et rattachés à un axe du PND lu du MS Cadrage
+        JsonNode og = parCode(r.get("objectifs"), "OG-27-01");
+        assertThat(og.get("details").get("axePnd").asText()).isEqualTo("PND-2025-AX1");
+        assertThat(r.get("axesPnd")).hasSizeGreaterThanOrEqualTo(4);
+        assertThat(r.get("gel").get("gel").asText()).isEqualTo("CORRECTION");   // campagne en version initiale
     }
 
     @Test @Order(2)
-    void referentielCircuitSectorielPuisCentralEtVerrou() throws Exception {
+    void referentielCircuitsCprogEtGelParPhase() throws Exception {
         String p1 = idProgramme("1");
-        // SA-PERF-01 : objectif spécifique sans action rattachée (saisi par le CPROG)
-        JsonNode os = send(post("/api/performance/objectifs"), qui("cprog"),
-                Map.of("type", "SPECIFIQUE", "libelle", "Objectif de test", "programmeId", p1), 200);
-        send(post("/api/performance/objectifs/" + os.get("id").asText() + "/soumettre"), qui("cprog"), Map.of(), 400);
-        // Le RPROG contrôle mais ne saisit plus le référentiel (RACI PO-PERF-01/02)
-        send(post("/api/performance/objectifs"), qui("rprog"), Map.of("type", "SPECIFIQUE", "libelle", "x", "programmeId", p1), 403);
-        // Objectif général : validation sectorielle (DAGE) puis centrale (DPB) qui le publie
-        JsonNode og = send(post("/api/performance/objectifs"), qui("cep"), Map.of("type", "GENERAL", "libelle", "Objectif général de test"), 200);
+        // Campagne en version initiale : correction possible avec motif seulement
+        send(post("/api/performance/objectifs"), qui("rprog"), Map.of("type", "SPECIFIQUE", "libelle", "Objectif de test", "programmeId", p1), 400);
+        JsonNode os = send(post("/api/performance/objectifs"), qui("rprog"),
+                Map.of("type", "SPECIFIQUE", "libelle", "Objectif de test", "programmeId", p1, "motifCorrection", "Arbitrage de la conférence"), 200);
+        assertThat(os.get("code").asText()).startsWith("OS-1-");
+        // Objectif spécifique sans action rattachée : soumission refusée
+        send(post("/api/performance/objectifs/" + os.get("id").asText() + "/soumettre"), qui("rprog"), Map.of(), 400);
+        // Objectifs généraux : CEP / CGestion seulement (R-PERF-015), axe du PND obligatoire à la soumission
+        send(post("/api/performance/objectifs"), qui("rprog"), Map.of("type", "GENERAL", "libelle", "x", "motifCorrection", "m"), 403);
+        JsonNode sansAxe = send(post("/api/performance/objectifs"), qui("cep"),
+                Map.of("type", "GENERAL", "libelle", "Objectif général sans axe", "motifCorrection", "m"), 200);
+        assertThat(sansAxe.get("code").asText()).startsWith("OG-27-");
+        assertThat(send(post("/api/performance/objectifs/" + sansAxe.get("id").asText() + "/soumettre"), qui("cep"), Map.of(), 400).toString())
+                .contains("PND");
+        send(post("/api/performance/objectifs"), qui("cep"),
+                Map.of("type", "GENERAL", "libelle", "Axe inconnu", "axePnd", "PND-1900-AX9", "motifCorrection", "m"), 400);
+        JsonNode og = send(post("/api/performance/objectifs"), qui("cg"),
+                Map.of("type", "GENERAL", "libelle", "Objectif général de test", "axePnd", "PND-2025-AX2", "motifCorrection", "m"), 200);
         String ogId = og.get("id").asText();
-        send(post("/api/performance/objectifs/" + ogId + "/soumettre"), qui("cep"), Map.of(), 200);
-        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("cep"), Map.of(), 403);
-        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("dpb"), Map.of(), 403);    // étape sectorielle d'abord
-        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("rfim"), Map.of(), 200);
-        assertThat(parCode(referentiel().get("objectifs"), og.get("code").asText()).get("etat").asText()).isEqualTo("VALIDE_SECTORIEL");
-        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("cprog"), Map.of(), 403);
-        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("dpb"), Map.of(), 200);
+        send(post("/api/performance/objectifs/" + ogId + "/soumettre"), qui("cg"), Map.of(), 200);
+        // CIR-02 : le CPROG est le validateur final ; ni l'auteur ni la DPB ne valident
+        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("cg"), Map.of(), 403);
+        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("dpb"), Map.of(), 403);
+        send(post("/api/performance/objectifs/" + ogId + "/valider"), qui("cprog"), Map.of(), 200);
         assertThat(parCode(referentiel().get("objectifs"), og.get("code").asText()).get("etat").asText()).isEqualTo("VALIDE");
-        // SA-PERF-11 : le CPROG, aussi RPROG du programme 2, ne valide pas ce qu'il a lui-même soumis.
+        // R-PERF-013 : le CPROG, aussi RPROG du programme 2, ne valide pas ce qu'il a lui-même soumis
         JsonNode ra = send(post("/api/performance/resultats"), qui("cprog"),
-                Map.of("libelle", "Résultat de test", "actionId", idAction("2.1")), 200);
+                Map.of("libelle", "Résultat de test", "actionId", idAction("2.1"), "motifCorrection", "m"), 200);
         send(post("/api/performance/resultats/" + ra.get("id").asText() + "/soumettre"), qui("cprog"), Map.of(), 200);
         send(post("/api/performance/resultats/" + ra.get("id").asText() + "/valider"), qui("cprog"), Map.of(), 403);
-        // Verrouillage par la DPB : plus de création en cours d'exercice ; déverrouillage motivé
-        send(put("/api/performance/referentiel/verrou"), qui("cprog"), Map.of("verrouille", true), 403);
-        send(put("/api/performance/referentiel/verrou"), qui("dpb"), Map.of("verrouille", true), 200);
-        assertThat(referentiel().get("verrou").get("verrouille").asBoolean()).isTrue();
-        send(post("/api/performance/objectifs"), qui("cep"), Map.of("type", "GENERAL", "libelle", "Création tardive"), 409);
-        send(put("/api/performance/referentiel/verrou"), qui("dpb"), Map.of("verrouille", false), 400);
-        send(put("/api/performance/referentiel/verrou"), qui("dpb"), Map.of("verrouille", false, "motif", "Loi de finances rectificative"), 200);
+        // Phases pilotées par la DPB ; à partir de la version PLF le référentiel est figé
+        send(put("/api/performance/campagnes/" + AN + "/phase"), qui("cprog"), Map.of("phase", "VERSION_PLF"), 403);
+        send(put("/api/performance/campagnes/" + AN + "/phase"), qui("dpb"), Map.of("phase", "VERSION_PLF"), 200);
+        assertThat(referentiel().get("gel").get("gel").asText()).isEqualTo("FIGE");
+        send(post("/api/performance/objectifs"), qui("cep"), Map.of("type", "GENERAL", "libelle", "Création tardive", "motifCorrection", "m"), 409);
+        send(put("/api/performance/campagnes/" + AN + "/phase"), qui("dpb"), Map.of("phase", "VERSION_INITIALE"), 200);
     }
 
     @Test @Order(3)
     void obsolescenceSansSuppression() throws Exception {
-        String id = parCode(referentiel().get("indicateurs"), "IND-1.3-01").get("id").asText();
-        send(post("/api/performance/indicateurs/" + id + "/obsolete"), qui("cprog"), Map.of(), 400);
-        send(post("/api/performance/indicateurs/" + id + "/obsolete"), qui("cprog"), Map.of("anneeFinValidite", AN + 1), 200);
-        JsonNode i = parCode(referentiel().get("indicateurs"), "IND-1.3-01");
+        String id = parCode(referentiel().get("indicateurs"), "IND-1.3-1-01").get("id").asText();
+        send(post("/api/performance/indicateurs/" + id + "/obsolete"), qui("cep"), Map.of("motif", "Indicateur remplacé"), 400);
+        send(post("/api/performance/indicateurs/" + id + "/obsolete"), qui("cep"), Map.of("anneeFinValidite", AN + 1, "motif", "Indicateur remplacé"), 200);
+        JsonNode i = parCode(referentiel().get("indicateurs"), "IND-1.3-1-01");
         assertThat(i.get("statut").asText()).isEqualTo("OBSOLETE");
-        mvc.perform(delete("/api/performance/indicateurs/" + id).with(qui("cprog"))).andExpect(status().is4xxClientError());
-        send(post("/api/performance/indicateurs/" + id + "/reactiver"), qui("cprog"), Map.of(), 200);
+        mvc.perform(delete("/api/performance/indicateurs/" + id).with(qui("cep"))).andExpect(status().is4xxClientError());
+        send(post("/api/performance/indicateurs/" + id + "/reactiver"), qui("cep"), Map.of(), 200);
     }
 
     @Test @Order(4)
-    void ciblesPropositionControleArbitrageEnterinement() throws Exception {
+    void ciblesPropositionRprogPuisCprog() throws Exception {
         String a13 = idAction("1.3");
         JsonNode cmr = get("/api/performance/cmr/programmes/" + idProgramme("1"), qui("rprog"));
         assertThat(cmr.get("campagne").get("saisieOuverte").asBoolean()).isTrue();
         JsonNode act = parCode(cmr.get("actions"), "1.3");
+        // 1.3 (démo) : propositions du RACTION en attente de reprise par le RPROG
+        assertThat(act.get("cibles").get("etat").asText()).isEqualTo("PROPOSE");
+        assertThat(act.get("droits").get("reprendreCibles").asBoolean()).isTrue();
         String ind = act.get("resultats").get(0).get("indicateurs").get(0).get("id").asText();
-        // Le RACTION ne saisit pas les cibles de l'action 1.3 (hors de son périmètre)
+        // Le RACTION n'intervient pas sur l'action 1.3 (hors de son périmètre)
         send(put("/api/performance/cmr/actions/" + a13 + "/cibles"), qui("raction"), List.of(Map.of("indicateurId", ind, "n1", 1)), 403);
-        // SA-PERF-03 : cible N+3 manquante
+        // Le RPROG reprend les propositions ; N+3 manquante : la soumission au CPROG est refusée
         Map<String, Object> l = new HashMap<>(Map.of("indicateurId", ind, "reference", 35, "estimeeN", 80, "n1", 120, "n2", 160));
         send(put("/api/performance/cmr/actions/" + a13 + "/cibles"), qui("rprog"), List.of(l), 200);
-        JsonNode err = send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/soumettre"), qui("rprog"), Map.of(), 400);
-        assertThat(err.toString()).contains("IND-1.3-01");
+        JsonNode err = send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/valider"), qui("rprog"), Map.of(), 400);
+        assertThat(err.toString()).contains("IND-1.3-1-01");
         l.put("n3", 200);
         send(put("/api/performance/cmr/actions/" + a13 + "/cibles"), qui("rprog"), List.of(l), 200);
-        send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/soumettre"), qui("rprog"), Map.of(), 200);
+        JsonNode e = send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/valider"), qui("rprog"), Map.of(), 200);
+        assertThat(e.get("etat").asText()).isEqualTo("SOUMIS");
+        assertThat(e.get("prochaineEtape").asText()).contains("CPROG");
         send(put("/api/performance/cmr/actions/" + a13 + "/cibles"), qui("rprog"), List.of(l), 409);
-        send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/retourner"), qui("cg"), Map.of("motif", "Revoir la cible N+1"), 200);
-        send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/soumettre"), qui("rprog"), Map.of(), 200);
+        // Le CGestion renvoie pour correction sans valider
         send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/valider"), qui("cg"), Map.of(), 403);
-        JsonNode e = send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/valider"), qui("cprog"), Map.of(), 200);
-        assertThat(e.get("etat").asText()).isEqualTo("CONTROLE");
-        // Le RPROG a préparé ces cibles lui-même : il ne peut pas les arbitrer
+        send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/retourner"), qui("cg"), Map.of("motif", "Revoir la cible N+1"), 200);
+        // Le RPROG saisit et soumet directement au CPROG, validateur final
+        assertThat(send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/soumettre"), qui("rprog"), Map.of(), 200).get("etat").asText())
+                .isEqualTo("SOUMIS");
         send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/valider"), qui("rprog"), Map.of(), 403);
+        assertThat(send(post("/api/performance/cmr/actions/" + a13 + "/CIBLES/valider"), qui("cprog"), Map.of(), 200).get("etat").asText())
+                .isEqualTo("VALIDE");
 
-        // 1.1 (démo) : pré-cibles du RACTION contrôlées par le CPROG ; le RPROG arbitre en ajustant la cible N+1
+        // 1.1 (démo) : cibles arrêtées par le RPROG, validées par le CPROG
         String a11 = idAction("1.1");
-        JsonNode c11 = parCode(get("/api/performance/cmr/programmes/" + idProgramme("1"), qui("rprog")).get("actions"), "1.1");
-        assertThat(c11.get("cibles").get("etat").asText()).isEqualTo("CONTROLE");
-        assertThat(c11.get("droits").get("arbitrerCibles").asBoolean()).isTrue();
-        JsonNode i11 = c11.get("resultats").get(0).get("indicateurs").get(0);
-        JsonNode cv = i11.get("cible");
-        Map<String, Object> arb = new HashMap<>(Map.of("indicateurId", i11.get("id").asText(), "reference", cv.get("reference").decimalValue(),
-                "estimeeN", cv.get("estimeeN").decimalValue(), "n1", 88, "n2", cv.get("n2").decimalValue(), "n3", cv.get("n3").decimalValue()));
-        send(put("/api/performance/cmr/actions/" + a11 + "/cibles"), qui("cprog"), List.of(arb), 403);
-        send(put("/api/performance/cmr/actions/" + a11 + "/cibles"), qui("rprog"), List.of(arb), 200);
-        JsonNode e11 = send(post("/api/performance/cmr/actions/" + a11 + "/CIBLES/valider"), qui("rprog"), Map.of(), 200);
-        assertThat(e11.get("etat").asText()).isEqualTo("ARBITRE");
-        assertThat(e11.get("prochaineEtape").asText()).contains("DPB");
-        send(post("/api/performance/cmr/actions/" + a11 + "/CIBLES/valider"), qui("cprog"), Map.of(), 403);
-        JsonNode v11 = send(post("/api/performance/cmr/actions/" + a11 + "/CIBLES/valider"), qui("dpb"), Map.of(), 200);
-        assertThat(v11.get("etat").asText()).isEqualTo("VALIDE");
+        JsonNode c11 = parCode(get("/api/performance/cmr/programmes/" + idProgramme("1"), qui("cprog")).get("actions"), "1.1");
+        assertThat(c11.get("cibles").get("etat").asText()).isEqualTo("SOUMIS");
+        assertThat(c11.get("droits").get("validerCibles").asBoolean()).isTrue();
+        assertThat(send(post("/api/performance/cmr/actions/" + a11 + "/CIBLES/valider"), qui("cprog"), Map.of(), 200).get("etat").asText())
+                .isEqualTo("VALIDE");
 
-        // 1.2 : le RACTION propose ses pré-cibles et les soumet ; le CPROG les contrôle
+        // 1.2 : le RACTION propose (état PROPOSÉ), le RPROG soumet, le CPROG valide
         String a12 = idAction("1.2");
         String i12 = parCode(get("/api/performance/cmr/programmes/" + idProgramme("1"), qui("raction")).get("actions"), "1.2")
                 .get("resultats").get(0).get("indicateurs").get(0).get("id").asText();
         send(put("/api/performance/cmr/actions/" + a12 + "/cibles"), qui("raction"), List.of(Map.of("indicateurId", i12, "n1", 20, "n2", 30, "n3", 40)), 200);
         JsonNode c12 = parCode(get("/api/performance/cmr/programmes/" + idProgramme("1"), qui("rprog")).get("actions"), "1.2");
         assertThat(c12.get("resultats").get(0).get("indicateurs").get(0).get("cible").get("propositionN1").decimalValue()).isEqualByComparingTo("20");
-        send(post("/api/performance/cmr/actions/" + a12 + "/CIBLES/soumettre"), qui("raction"), Map.of(), 200);
+        assertThat(send(post("/api/performance/cmr/actions/" + a12 + "/CIBLES/soumettre"), qui("raction"), Map.of(), 200).get("etat").asText())
+                .isEqualTo("PROPOSE");
         send(put("/api/performance/cmr/actions/" + a12 + "/cibles"), qui("raction"), List.of(Map.of("indicateurId", i12, "n1", 25)), 409);
-        assertThat(send(post("/api/performance/cmr/actions/" + a12 + "/CIBLES/valider"), qui("cprog"), Map.of(), 200).get("etat").asText()).isEqualTo("CONTROLE");
-        // Les phases de la campagne suivent le calendrier de la DGB / DPB
+        send(post("/api/performance/cmr/actions/" + a12 + "/CIBLES/valider"), qui("cprog"), Map.of(), 403);   // étape du RPROG d'abord
+        assertThat(send(post("/api/performance/cmr/actions/" + a12 + "/CIBLES/valider"), qui("rprog"), Map.of(), 200).get("etat").asText())
+                .isEqualTo("SOUMIS");
+        send(post("/api/performance/cmr/actions/" + a12 + "/CIBLES/valider"), qui("rprog"), Map.of(), 403);
+        assertThat(send(post("/api/performance/cmr/actions/" + a12 + "/CIBLES/valider"), qui("cprog"), Map.of(), 200).get("etat").asText())
+                .isEqualTo("VALIDE");
+        // Les phases de la campagne suivent le calendrier de la DPB
         send(put("/api/performance/campagnes/" + AN + "/phase"), qui("rprog"), Map.of("phase", "VERSION_PLF"), 403);
-        send(put("/api/performance/campagnes/" + AN + "/phase"), qui("cprog"), Map.of("phase", "VERSION_PLF"), 403);
     }
 
     @Test @Order(5)
     void suiviTrimestrielEtAppreciation() throws Exception {
-        assertThat(get("/api/performance/suivi/versions", qui("cprog")).get("courante").asInt()).isEqualTo(3);
+        String p1 = idProgramme("1");
+        assertThat(get("/api/performance/suivi/programmes/" + p1 + "/versions", qui("cprog")).get("courante").asInt()).isEqualTo(3);
         String a11 = idAction("1.1"), a12 = idAction("1.2");
         JsonNode sp = get("/api/performance/suivi/programmes/" + idProgramme("1"), qui("raction"));
         JsonNode act = parCode(sp.get("actions"), "1.1");
         assertThat(act.get("peutSaisir").asBoolean()).isTrue();
-        String i1 = parCode(act.get("indicateurs"), "IND-1.1-01").get("id").asText();
-        String i2 = parCode(act.get("indicateurs"), "IND-1.1-02").get("id").asText();
+        String i1 = parCode(act.get("indicateurs"), "IND-1.1-1-01").get("id").asText();
+        String i2 = parCode(act.get("indicateurs"), "IND-1.1-1-02").get("id").asText();
         // PERF-04 : le réalisé T2 est figé
         send(put("/api/performance/suivi/actions/" + a11), qui("raction"),
                 Map.of("indicateurs", List.of(Map.of("indicateurId", i1, "trimestre", 2, "prevu", 80.5, "realise", 99))), 409);
@@ -213,10 +228,8 @@ class PerformanceIntegrationTest {
         send(put("/api/performance/suivi/actions/" + a11), qui("raction"), Map.of("indicateurs", List.of(v)), 200);
         send(post("/api/performance/suivi/actions/" + a11 + "/soumettre"), qui("raction"), Map.of(), 200);
         send(post("/api/performance/suivi/actions/" + a11 + "/valider"), qui("raction"), Map.of(), 403);
-        // Contrôle du CPROG d'abord, puis validation du RPROG (PO-PERF-06)
-        send(post("/api/performance/suivi/actions/" + a11 + "/valider"), qui("rprog"), Map.of(), 403);
-        assertThat(send(post("/api/performance/suivi/actions/" + a11 + "/valider"), qui("cprog"), Map.of(), 200)
-                .get("etat").get("etat").asText()).isEqualTo("CONTROLE");
+        // CIR-05 : le RPROG valide le suivi de son programme ; le CPROG n'intervient pas à cette étape
+        send(post("/api/performance/suivi/actions/" + a11 + "/valider"), qui("cprog"), Map.of(), 403);
         JsonNode ok = send(post("/api/performance/suivi/actions/" + a11 + "/valider"), qui("rprog"), Map.of(), 200);
         assertThat(ok.get("etat").get("etat").asText()).isEqualTo("VALIDE");
         JsonNode app = ok.get("appreciation");
@@ -226,15 +239,17 @@ class PerformanceIntegrationTest {
         assertThat(app.get("tauxEfficacite").decimalValue()).isEqualByComparingTo("83.3");
         assertThat(app.get("tauxEfficaciteBrut").decimalValue()).isEqualByComparingTo("84.2");
         assertThat(app.get("efficacite").get("statut").asText()).isEqualTo("ORANGE");
-        // Efficience = Teff / Tfin et cohérence Δ = Teff − Tfin, cohérents entre eux
+        // Efficience = Teff / Tfin ; rythme d'exécution affiché en contexte, sans couleur, avec Δ = Teff − Tfin
         java.math.BigDecimal tfin = app.get("tauxFinancier").decimalValue();
         assertThat(app.get("indiceEfficience").decimalValue())
                 .isEqualByComparingTo(new java.math.BigDecimal("83.3").divide(tfin, java.math.MathContext.DECIMAL64).setScale(2, java.math.RoundingMode.HALF_UP));
         assertThat(app.get("ecartCoherence").decimalValue()).isEqualByComparingTo(new java.math.BigDecimal("83.3").subtract(tfin));
+        assertThat(app.get("rythmeExecution").get("statut").isNull()).isTrue();
+        assertThat(app.get("rythmeExecution").get("explication").asText()).contains("CP consommés");
         // PERF-11 : indicateur semestriel non saisissable en V3 (action 1.2 soumise : renvoi d'abord)
         send(post("/api/performance/suivi/actions/" + a12 + "/retourner"), qui("cg"), Map.of("motif", "Compléter"), 200);
         String sem = parCode(parCode(get("/api/performance/suivi/programmes/" + idProgramme("1"), qui("raction")).get("actions"), "1.2")
-                .get("indicateurs"), "IND-1.2-02").get("id").asText();
+                .get("indicateurs"), "IND-1.2-1-02").get("id").asText();
         send(put("/api/performance/suivi/actions/" + a12), qui("raction"),
                 Map.of("indicateurs", List.of(Map.of("indicateurId", sem, "trimestre", 3, "realise", 99))), 400);
         // Synthèse et tableau de bord
@@ -242,12 +257,17 @@ class PerformanceIntegrationTest {
         assertThat(s.get("lignes").size()).isGreaterThanOrEqualTo(6);
         JsonNode tdb = get("/api/performance/tableau-de-bord", qui("cprog"));
         assertThat(tdb.get("suivi")).hasSizeGreaterThanOrEqualTo(2);
-        // La DGB / DPB ouvre et clôture les versions officielles ; le CPROG ne le peut pas
-        assertThat(get("/api/performance/suivi/versions", qui("cprog")).get("peutOuvrir").asBoolean()).isFalse();
-        send(post("/api/performance/suivi/versions/cloturer"), qui("cprog"), Map.of(), 403);
-        assertThat(get("/api/performance/suivi/versions", qui("dpb")).get("peutCloturer").asBoolean()).isTrue();
-        JsonNode clo = send(post("/api/performance/suivi/versions/cloturer"), qui("dpb"), Map.of(), 200);
-        assertThat(clo.get("version").get("statut").asText()).isEqualTo("CLOTUREE");
+        // CG-PERF-06 : le RPROG ouvre la version suivante de son programme, une fois la précédente validée
+        String vp = "/api/performance/suivi/programmes/" + p1 + "/versions";
+        send(post(vp), qui("dpb"), Map.of(), 403);
+        JsonNode vr = get(vp, qui("rprog"));
+        assertThat(vr.get("prochaine").asText()).isEqualTo("V4");
+        assertThat(vr.get("peutOuvrir").asBoolean()).isFalse();
+        assertThat(vr.get("conditions").toString()).contains("1.2");
+        assertThat(send(post(vp), qui("rprog"), Map.of(), 409).toString()).contains("V4");
+        // Seule V4 se clôture explicitement (CPROG, PO-PERF-07)
+        send(post(vp + "/cloturer"), qui("rprog"), Map.of(), 403);
+        send(post(vp + "/cloturer"), qui("cprog"), Map.of(), 409);
     }
 
     @Test @Order(6)

@@ -12,7 +12,7 @@ import java.util.UUID;
 @Table(name = "campagne_cmr")
 public class CampagneCmr extends EntiteOrganisation {
     private int exercice;
-    private String phase = "CADRE_STRATEGIQUE";
+    private String phase = "ACTUALISATION_REFERENTIEL";
     private OffsetDateTime modifieLe = OffsetDateTime.now();
 
     public int getExercice() { return exercice; }

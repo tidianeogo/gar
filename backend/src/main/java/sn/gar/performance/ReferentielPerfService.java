@@ -3,21 +3,28 @@ package sn.gar.performance;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sn.gar.acces.RoleMetier.Permission;
+import sn.gar.cadrage.SourceCadrage;
 import sn.gar.commun.ApiException;
 import sn.gar.commun.AuditService;
+import sn.gar.parametrage.ParametreService;
+import sn.gar.parametrage.ParametresParDefaut;
 import sn.gar.resultats.Noeud;
 import sn.gar.resultats.NoeudRepository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.*;
 
 import static sn.gar.performance.HabilitationsPerf.*;
 
 /**
- * Référentiel du cadre de performance (UC-PERF-01, écran E-01) : objectifs généraux et spécifiques,
- * rattachement des actions, résultats attendus et indicateurs. Les programmes et les actions sont les
- * nœuds de rang 1 et 2 de l'arbre. Aucun élément n'est supprimé : il est rendu obsolète (PERF-06).
+ * Référentiel du cadre de performance (spécification v0.2, UC-PERF-01, écran E-CMR-01) : objectifs généraux
+ * (rattachés à un axe du PND lu du MS Cadrage) et spécifiques, rattachement des actions, résultats attendus et
+ * indicateurs. Les programmes et les actions sont les nœuds de rang 1 et 2 de l'arbre. Aucun élément n'est supprimé :
+ * il est rendu obsolète (R-PERF-006). Le référentiel s'actualise pendant la phase « Actualisation du référentiel » ;
+ * pendant les phases Version initiale et Version actualisée, une correction reste possible avec motif ; il est figé
+ * ensuite (PLF, LFI).
  */
 @Service
 public class ReferentielPerfService {
@@ -32,28 +39,33 @@ public class ReferentielPerfService {
     private final NoeudRepository noeuds;
     private final HabilitationsPerf hab;
     private final AuditService audit;
-    private final VerrouReferentielRepository verrous;
+    private final CampagneCmrRepository campagnes;
+    private final SourceCadrage cadrage;
+    private final ParametreService parametres;
 
     public ReferentielPerfService(ObjectifPerfRepository objectifs, ActionObjectifRepository rattachements,
                                   ResultatAttenduRepository resultats, IndicateurRepository indicateurs,
                                   NoeudRepository noeuds, HabilitationsPerf hab, AuditService audit,
-                                  VerrouReferentielRepository verrous) {
+                                  CampagneCmrRepository campagnes, SourceCadrage cadrage, ParametreService parametres) {
         this.objectifs = objectifs; this.rattachements = rattachements; this.resultats = resultats;
-        this.indicateurs = indicateurs; this.noeuds = noeuds; this.hab = hab; this.audit = audit; this.verrous = verrous;
+        this.indicateurs = indicateurs; this.noeuds = noeuds; this.hab = hab; this.audit = audit;
+        this.campagnes = campagnes; this.cadrage = cadrage; this.parametres = parametres;
     }
 
     // ================================================================ vues
 
-    /** valider : franchir l'étape en attente de l'élément (validation sectorielle ou centrale). */
+    /** valider : franchir l'étape en attente de l'élément (validation par le CPROG). */
     public record Droits(boolean ecrire, boolean valider, boolean retourner) {}
     public record ElementVue(UUID id, String type, String code, String libelle, String statut, Integer anneeFinValidite,
                              String etat, String motif, UUID parentId, Droits droits, Map<String, Object> details,
                              String prochaineEtape) {}
-    public record VerrouVue(int exercice, boolean verrouille, String motif, OffsetDateTime modifieLe, boolean peutModifier) {}
+    /** Gel du référentiel selon la phase de la campagne en cours : LIBRE, CORRECTION (motif requis) ou FIGE. */
+    public record GelVue(Integer campagne, String phase, String gel, String explication) {}
     public record ProgrammeVue(UUID id, String code, String libelle, List<ActionVue> actions, Droits droits) {}
     public record ActionVue(UUID id, String code, String libelle, UUID objectifSpecifiqueId) {}
     public record Referentiel(List<ProgrammeVue> programmes, List<ElementVue> objectifs, List<ElementVue> resultats,
-                              List<ElementVue> indicateurs, Droits droitsMinistere, VerrouVue verrou) {}
+                              List<ElementVue> indicateurs, Droits droitsMinistere, GelVue gel,
+                              List<SourceCadrage.AxePnd> axesPnd, String sourceCadrage, String codeMinistere) {}
 
     @Transactional(readOnly = true)
     public Referentiel lire() {
@@ -83,58 +95,66 @@ public class ReferentielPerfService {
         List<ElementVue> res = ras.stream().map(this::vue).toList();
         List<ElementVue> ind = indicateurs.findByResultatAttenduIdInOrderByCodeAsc(raParId.keySet()).stream()
                 .map(i -> vue(i, raParId.get(i.getResultatAttenduId()))).toList();
-        Droits m = new Droits(hab.peutGlobal(Permission.ECRIRE_REFERENTIEL), false, hab.peutGlobal(Permission.RETOURNER_PERF));
-        return new Referentiel(progs, obj, res, ind, m, verrou(exerciceCourant()));
+        Droits m = new Droits(hab.peutGlobal(Permission.ECRIRE_OBJECTIF_GENERAL), false, hab.peutGlobal(Permission.RETOURNER_PERF));
+        return new Referentiel(progs, obj, res, ind, m, gel(), cadrage.axes(), cadrage.libelle(), codeMinistere());
     }
 
     private Droits droits(Noeud n) {
         return new Droits(hab.peut(n, Permission.ECRIRE_REFERENTIEL), false, hab.peut(n, Permission.RETOURNER_PERF));
     }
 
-    /** Droits sur un élément : la validation dépend de l'étape en attente (RPROG / DAGE puis DGB / DPB). */
+    /** Droits sur un élément : la validation revient au CPROG (CIR-01 / CIR-02). */
     private Droits droits(Noeud n, ElementReferentiel e) {
-        boolean avancer = Circuit.REFERENTIEL.etape(e.getEtat()).map(x -> hab.peut(n, x.permission())).orElse(false);
-        return new Droits(hab.peut(n, Permission.ECRIRE_REFERENTIEL), avancer, hab.peut(n, Permission.RETOURNER_PERF) || avancer);
+        boolean avancer = circuit(e).etape(e.getEtat()).map(x -> hab.peut(n, x.permission())).orElse(false);
+        return new Droits(peutEcrire(n, e), avancer, hab.peut(n, Permission.RETOURNER_PERF) || avancer);
+    }
+
+    private boolean peutEcrire(Noeud n, ElementReferentiel e) {
+        return n == null ? hab.peutGlobal(permissionEcriture(e)) : hab.peut(n, permissionEcriture(e));
+    }
+
+    private static Circuit circuit(ElementReferentiel e) {
+        return e instanceof ObjectifPerf o && "GENERAL".equals(o.getType()) ? Circuit.OBJECTIF_GENERAL : Circuit.REFERENTIEL;
+    }
+
+    private static Permission permissionEcriture(ElementReferentiel e) {
+        return e instanceof ObjectifPerf o && "GENERAL".equals(o.getType()) ? Permission.ECRIRE_OBJECTIF_GENERAL : Permission.ECRIRE_REFERENTIEL;
     }
 
     private static String prochaine(ElementReferentiel e) {
-        return Circuit.REFERENTIEL.etape(e.getEtat()).map(x -> x.libelle() + " (" + x.acteur() + ")").orElse(null);
+        return circuit(e).etape(e.getEtat()).map(x -> x.libelle() + " (" + x.acteur() + ")").orElse(null);
     }
 
-    // ================================================================ verrouillage (PO-PERF-01/02)
+    // ================================================================ gel selon la phase (R-PERF-001, remplace le verrou DGB)
 
-    private static int exerciceCourant() { return java.time.LocalDate.now().getYear(); }
-
-    public VerrouVue verrou(int exercice) {
-        VerrouReferentiel v = verrous.findByExercice(exercice).orElse(null);
-        return new VerrouVue(exercice, v != null && v.isVerrouille(), v == null ? null : v.getMotif(),
-                v == null ? null : v.getModifieLe(), hab.peutGlobal(Permission.VALIDER_CENTRAL));
+    public String codeMinistere() {
+        try { return parametres.texte(ParametresParDefaut.CODE_MINISTERE); } catch (RuntimeException e) { return "00"; }
     }
 
-    /** La DGB / DPB verrouille (ou déverrouille, motif requis) le référentiel d'un exercice. */
-    @Transactional
-    public VerrouVue verrouiller(int exercice, boolean verrouille, String motif) {
-        hab.exiger(null, Permission.VALIDER_CENTRAL, "verrouiller le référentiel (DGB / DPB)");
-        if (!verrouille && (motif == null || motif.isBlank())) throw ApiException.invalide("Motif du déverrouillage requis");
-        VerrouReferentiel v = verrous.findByExercice(exercice).orElseGet(() -> {
-            VerrouReferentiel n = new VerrouReferentiel();
-            n.setExercice(exercice);
-            return n;
-        });
-        v.setVerrouille(verrouille);
-        v.setMotif(motif == null || motif.isBlank() ? null : motif.trim());
-        v.setModifiePar(hab.moi());
-        v.setModifieLe(OffsetDateTime.now());
-        verrous.save(v);
-        audit.tracer(verrouille ? "REFERENTIEL_VERROUILLE" : "REFERENTIEL_DEVERROUILLE", "REFERENTIEL", null,
-                "Exercice " + exercice + (v.getMotif() != null ? " ; motif : " + v.getMotif() : ""));
-        return verrou(exercice);
+    /** Campagne de référence : celle de l'année en cours, à défaut la plus récente. */
+    private Optional<CampagneCmr> campagneCourante() {
+        int an = LocalDate.now().getYear();
+        return campagnes.findByExercice(an).or(() -> campagnes.findAllByOrderByExerciceDesc().stream().findFirst());
     }
 
-    private void exigerNonVerrouille(String quoi) {
-        if (verrous.findByExercice(exerciceCourant()).map(VerrouReferentiel::isVerrouille).orElse(false))
-            throw ApiException.conflit("Référentiel " + exerciceCourant() + " verrouillé par la DGB / DPB : impossible de " + quoi
-                    + " en cours d'exercice (déverrouillage motivé requis)");
+    public GelVue gel() {
+        CampagneCmr c = campagneCourante().orElse(null);
+        if (c == null) return new GelVue(null, null, "LIBRE", "Aucune campagne ouverte : le référentiel est modifiable.");
+        return switch (c.getPhase()) {
+            case "ACTUALISATION_REFERENTIEL" -> new GelVue(c.getExercice(), c.getPhase(), "LIBRE",
+                    "Phase d'actualisation du référentiel : création et modification libres, validation par le CPROG.");
+            case "VERSION_INITIALE", "VERSION_ACTUALISEE" -> new GelVue(c.getExercice(), c.getPhase(), "CORRECTION",
+                    "Le référentiel est arrêté pour la campagne " + c.getExercice() + " : une correction reste possible avec un motif, tracé dans l'historique.");
+            default -> new GelVue(c.getExercice(), c.getPhase(), "FIGE",
+                    "Le référentiel est figé pour la campagne " + c.getExercice() + " (phase " + c.getPhase() + ") : il sera actualisé à la prochaine campagne.");
+        };
+    }
+
+    private void exigerEcritureOuverte(String quoi, String motifCorrection) {
+        GelVue g = gel();
+        if ("FIGE".equals(g.gel())) throw ApiException.conflit("Impossible de " + quoi + " : " + g.explication());
+        if ("CORRECTION".equals(g.gel()) && (motifCorrection == null || motifCorrection.isBlank()))
+            throw ApiException.invalide("Motif de correction requis pour " + quoi + " : " + g.explication());
     }
 
     private ElementVue vue(ObjectifPerf o) {
@@ -143,6 +163,8 @@ public class ReferentielPerfService {
         d.put("programmeId", o.getProgrammeId());
         d.put("objectifGeneralId", o.getObjectifGeneralId());
         d.put("actions", rattachements.findByObjectifId(o.getId()).stream().map(ActionObjectif::getActionId).toList());
+        d.put("axePnd", o.getAxePnd());
+        d.put("axePndLibelle", o.getAxePnd() == null ? null : cadrage.axe(o.getAxePnd()).map(SourceCadrage.AxePnd::libelle).orElse(o.getAxePnd()));
         return new ElementVue(o.getId(), o.getType(), o.getCode(), o.getLibelle(), o.getStatut(), o.getAnneeFinValidite(),
                 o.getEtat(), o.getMotif(), "SPECIFIQUE".equals(o.getType()) ? o.getObjectifGeneralId() : null, droits(p, o), d, prochaine(o));
     }
@@ -169,34 +191,36 @@ public class ReferentielPerfService {
 
     // ================================================================ écriture
 
-    public record ObjectifForm(String type, String code, String libelle, UUID programmeId, UUID objectifGeneralId, List<UUID> actions) {}
-    public record ResultatForm(String code, String libelle, UUID actionId) {}
+    public record ObjectifForm(String type, String code, String libelle, UUID programmeId, UUID objectifGeneralId, List<UUID> actions,
+                               String axePnd, String motifCorrection) {}
+    public record ResultatForm(String code, String libelle, UUID actionId, String motifCorrection) {}
     public record IndicateurForm(String code, String libelle, String descriptionLongue, String format, String unite,
-                                 String sensSouhaite, String periodiciteMesure, BigDecimal poids, UUID resultatAttenduId) {}
+                                 String sensSouhaite, String periodiciteMesure, BigDecimal poids, UUID resultatAttenduId,
+                                 String motifCorrection) {}
 
     @Transactional
     public ObjectifPerf creerObjectif(ObjectifForm f) {
-        exigerNonVerrouille("créer un objectif");
+        exigerEcritureOuverte("créer un objectif", f.motifCorrection());
         ObjectifPerf o = new ObjectifPerf();
         o.setType("SPECIFIQUE".equals(f.type()) ? "SPECIFIQUE" : "GENERAL");
         appliquer(o, f);
         o.setCode(codeLibre(f.code(), "SPECIFIQUE".equals(o.getType())
-                ? "OS-" + hab.noeud(o.getProgrammeId()).getCode() : "OG", objectifs::existsByCode));
+                ? "OS-" + hab.noeud(o.getProgrammeId()).getCode() : "OG-" + codeMinistere(), objectifs::existsByCode));
         o.setAuteurId(hab.moi());
         objectifs.save(o);
         rattacher(o, f.actions());
-        audit.tracer("OBJECTIF_CREE", "OBJECTIF_PERF", o.getId(), o.getCode() + " « " + o.getLibelle() + " »");
+        audit.tracer("OBJECTIF_CREE", "OBJECTIF_PERF", o.getId(), o.getCode() + " « " + o.getLibelle() + " »" + motif(f.motifCorrection()));
         return o;
     }
 
     @Transactional
     public void modifierObjectif(UUID id, ObjectifForm f) {
         ObjectifPerf o = objectif(id);
-        avantModification(o, programme(o));
+        avantModification(o, programme(o), f.motifCorrection());
         appliquer(o, f);
         objectifs.save(o);
         if (f.actions() != null) rattacher(o, f.actions());
-        audit.tracer("OBJECTIF_MODIFIE", "OBJECTIF_PERF", o.getId(), o.getCode() + " « " + o.getLibelle() + " »");
+        audit.tracer("OBJECTIF_MODIFIE", "OBJECTIF_PERF", o.getId(), o.getCode() + " « " + o.getLibelle() + " »" + motif(f.motifCorrection()));
     }
 
     private void appliquer(ObjectifPerf o, ObjectifForm f) {
@@ -215,7 +239,11 @@ public class ReferentielPerfService {
             o.setProgrammeId(p.getId());
             o.setObjectifGeneralId(f.objectifGeneralId());
         } else {
-            hab.exiger(null, Permission.ECRIRE_REFERENTIEL, "modifier le référentiel du ministère");
+            hab.exiger(null, Permission.ECRIRE_OBJECTIF_GENERAL, "saisir les objectifs généraux du ministère (CEP / CGestion)");
+            if (f.axePnd() != null && !f.axePnd().isBlank()) {
+                if (cadrage.axe(f.axePnd()).isEmpty()) throw ApiException.invalide("Axe du PND inconnu du MS Cadrage : " + f.axePnd());
+                o.setAxePnd(f.axePnd());
+            }
         }
     }
 
@@ -237,23 +265,23 @@ public class ReferentielPerfService {
 
     @Transactional
     public ResultatAttendu creerResultat(ResultatForm f) {
-        exigerNonVerrouille("créer un résultat attendu");
+        exigerEcritureOuverte("créer un résultat attendu", f.motifCorrection());
         ResultatAttendu r = new ResultatAttendu();
         appliquer(r, f);
         r.setCode(codeLibre(f.code(), "RA-" + hab.noeud(r.getActionId()).getCode(), resultats::existsByCode));
         r.setAuteurId(hab.moi());
         resultats.save(r);
-        audit.tracer("RESULTAT_CREE", "RESULTAT_ATTENDU", r.getId(), r.getCode() + " « " + r.getLibelle() + " »");
+        audit.tracer("RESULTAT_CREE", "RESULTAT_ATTENDU", r.getId(), r.getCode() + " « " + r.getLibelle() + " »" + motif(f.motifCorrection()));
         return r;
     }
 
     @Transactional
     public void modifierResultat(UUID id, ResultatForm f) {
         ResultatAttendu r = resultat(id);
-        avantModification(r, hab.noeud(r.getActionId()));
+        avantModification(r, hab.noeud(r.getActionId()), f.motifCorrection());
         appliquer(r, f);
         resultats.save(r);
-        audit.tracer("RESULTAT_MODIFIE", "RESULTAT_ATTENDU", r.getId(), r.getCode() + " « " + r.getLibelle() + " »");
+        audit.tracer("RESULTAT_MODIFIE", "RESULTAT_ATTENDU", r.getId(), r.getCode() + " « " + r.getLibelle() + " »" + motif(f.motifCorrection()));
     }
 
     private void appliquer(ResultatAttendu r, ResultatForm f) {
@@ -268,27 +296,28 @@ public class ReferentielPerfService {
 
     @Transactional
     public Indicateur creerIndicateur(IndicateurForm f) {
-        exigerNonVerrouille("créer un indicateur");
+        exigerEcritureOuverte("créer un indicateur", f.motifCorrection());
         Indicateur i = new Indicateur();
         ResultatAttendu r = appliquer(i, f);
-        i.setCode(codeLibre(f.code(), "IND-" + hab.noeud(r.getActionId()).getCode(), indicateurs::existsByCode));
+        i.setCode(codeLibre(f.code(), "IND-" + hab.noeud(r.getActionId()).getCode() + "-" + rang(r), indicateurs::existsByCode));
         i.setAuteurId(hab.moi());
         indicateurs.save(i);
-        audit.tracer("INDICATEUR_CREE", "INDICATEUR", i.getId(), i.getCode() + " « " + i.getLibelle() + " »");
+        audit.tracer("INDICATEUR_CREE", "INDICATEUR", i.getId(), i.getCode() + " « " + i.getLibelle() + " »" + motif(f.motifCorrection()));
         return i;
     }
 
     @Transactional
     public void modifierIndicateur(UUID id, IndicateurForm f) {
         Indicateur i = indicateur(id);
-        avantModification(i, action(i));
+        avantModification(i, action(i), f.motifCorrection());
         appliquer(i, f);
         indicateurs.save(i);
-        audit.tracer("INDICATEUR_MODIFIE", "INDICATEUR", i.getId(), i.getCode() + " « " + i.getLibelle() + " »");
+        audit.tracer("INDICATEUR_MODIFIE", "INDICATEUR", i.getId(), i.getCode() + " « " + i.getLibelle() + " »" + motif(f.motifCorrection()));
     }
 
     private ResultatAttendu appliquer(Indicateur i, IndicateurForm f) {
         if (f.libelle() == null || f.libelle().isBlank()) throw ApiException.invalide("Libellé de l'indicateur requis");
+        if (f.libelle().trim().length() > 60) throw ApiException.invalide("Libellé court de l'indicateur limité à 60 caractères (la description longue porte le détail)");
         if (f.resultatAttenduId() == null) throw ApiException.invalide("Résultat attendu requis pour un indicateur");
         if (!FORMATS.contains(f.format())) throw ApiException.invalide("Format : NOMBRE, POURCENTAGE ou DATE");
         if ("NOMBRE".equals(f.format()) && (f.unite() == null || f.unite().isBlank()))
@@ -310,14 +339,23 @@ public class ReferentielPerfService {
         return r;
     }
 
-    /** Un élément soumis est figé ; un élément validé modifié repasse en brouillon et doit être revalidé. */
-    private void avantModification(ElementReferentiel e, Noeud n) {
-        hab.exiger(n, Permission.ECRIRE_REFERENTIEL, "modifier le référentiel");
-        if (Circuit.REFERENTIEL.enCircuit(e.getEtat()))
+    private static String motif(String m) { return m == null || m.isBlank() ? "" : " ; correction motivée : " + m.trim(); }
+
+    /** Rang du résultat attendu dans son action (codification IND-<action>-<rang RA>-nn). */
+    private int rang(ResultatAttendu r) {
+        List<ResultatAttendu> l = resultats.findByActionIdInOrderByCodeAsc(List.of(r.getActionId()));
+        return l.indexOf(r) + 1;
+    }
+
+    /** Un élément soumis est figé ; un élément validé modifié repasse en brouillon et doit être revalidé par le CPROG. */
+    private void avantModification(ElementReferentiel e, Noeud n, String motifCorrection) {
+        if (n == null) hab.exiger(null, permissionEcriture(e), "modifier le référentiel du ministère");
+        else hab.exiger(n, permissionEcriture(e), "modifier le référentiel");
+        if (circuit(e).enCircuit(e.getEtat()))
             throw ApiException.conflit("Élément en cours de validation : il doit être validé ou renvoyé avant toute modification");
         if ("OBSOLETE".equals(e.getStatut())) throw ApiException.conflit("Élément obsolète : il n'est plus modifiable");
+        exigerEcritureOuverte("modifier un élément du référentiel", motifCorrection);
         if (VALIDE.equals(e.getEtat())) {
-            exigerNonVerrouille("modifier un élément publié");
             e.setEtat(BROUILLON);
             e.setValidePar(null);
             e.setValideLe(null);
@@ -335,7 +373,7 @@ public class ReferentielPerfService {
         String av = e.getEtat();
         switch (action) {
             case "soumettre" -> {
-                hab.exiger(n, Permission.ECRIRE_REFERENTIEL, "soumettre le référentiel");
+                hab.exiger(n, permissionEcriture(e), "soumettre le référentiel");
                 hab.exigerEtat(e.getEtat(), BROUILLON, "Seul un élément en brouillon peut être soumis");
                 controlerChaine(e);
                 e.setEtat(SOUMIS);
@@ -346,7 +384,7 @@ public class ReferentielPerfService {
                 e.setValideLe(null);
             }
             case "valider", "rejeter" -> {
-                Circuit.Etape x = Circuit.REFERENTIEL.etape(e.getEtat()).orElseThrow(() -> ApiException.conflit(
+                Circuit.Etape x = circuit(e).etape(e.getEtat()).orElseThrow(() -> ApiException.conflit(
                         "Aucune étape de validation en attente (état " + e.getEtat() + ")"));
                 if (!hab.peut(n, x.permission()))
                     throw ApiException.interdit("L'étape « " + x.libelle() + " » revient à : " + x.acteur());
@@ -365,11 +403,11 @@ public class ReferentielPerfService {
                 }
             }
             case "retourner" -> {
-                boolean avancer = Circuit.REFERENTIEL.etape(e.getEtat()).map(x -> hab.peut(n, x.permission())).orElse(false);
+                boolean avancer = circuit(e).etape(e.getEtat()).map(x -> hab.peut(n, x.permission())).orElse(false);
                 if (!hab.peut(n, Permission.RETOURNER_PERF) && !avancer)
                     throw ApiException.interdit("Votre profil ne permet pas de renvoyer pour correction");
                 if (BROUILLON.equals(e.getEtat())) throw ApiException.conflit("L'élément est déjà en brouillon");
-                if (VALIDE.equals(e.getEtat())) exigerNonVerrouille("renvoyer un élément publié");
+                if (VALIDE.equals(e.getEtat())) exigerEcritureOuverte("renvoyer un élément validé", f == null ? null : f.motif());
                 exigerMotif(f);
                 e.setEtat(BROUILLON);
                 e.setMotif(f.motif());
@@ -377,14 +415,14 @@ public class ReferentielPerfService {
                 e.setValideLe(null);
             }
             case "obsolete" -> {
-                exigerNonVerrouille("rendre obsolète un élément");
-                hab.exiger(n, Permission.ECRIRE_REFERENTIEL, "rendre obsolète un élément du référentiel");
+                exigerEcritureOuverte("rendre obsolète un élément", f == null ? null : f.motif());
+                hab.exiger(n, permissionEcriture(e), "rendre obsolète un élément du référentiel");
                 if (f == null || f.anneeFinValidite() == null) throw ApiException.invalide("Dernière année de validité requise");
                 e.setStatut("OBSOLETE");
                 e.setAnneeFinValidite(f.anneeFinValidite());
             }
             case "reactiver" -> {
-                hab.exiger(n, Permission.ECRIRE_REFERENTIEL, "réactiver un élément du référentiel");
+                hab.exiger(n, permissionEcriture(e), "réactiver un élément du référentiel");
                 e.setStatut("ACTIF");
                 e.setAnneeFinValidite(null);
             }
@@ -402,6 +440,8 @@ public class ReferentielPerfService {
 
     /** SA-1 : chaque objectif spécifique a son programme et son objectif général, chaque résultat son action, chaque indicateur son résultat. */
     private void controlerChaine(ElementReferentiel e) {
+        if (e instanceof ObjectifPerf o && "GENERAL".equals(o.getType()) && o.getAxePnd() == null)
+            throw ApiException.invalide("Rattachement manquant : axe du PND de " + o.getCode() + " (R-PERF-002)");
         if (e instanceof ObjectifPerf o && "SPECIFIQUE".equals(o.getType())) {
             if (o.getObjectifGeneralId() == null) throw ApiException.invalide("Rattachement manquant : objectif général de " + o.getCode());
             if (rattachements.findByObjectifId(o.getId()).isEmpty())

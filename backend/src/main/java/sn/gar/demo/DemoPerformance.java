@@ -3,6 +3,9 @@ package sn.gar.demo;
 import org.springframework.stereotype.Component;
 import sn.gar.acces.Utilisateur;
 import sn.gar.acces.UtilisateurRepository;
+import sn.gar.parametrage.Parametre;
+import sn.gar.parametrage.ParametreRepository;
+import sn.gar.parametrage.ParametresParDefaut;
 import sn.gar.performance.*;
 import sn.gar.resultats.Noeud;
 import sn.gar.resultats.NoeudRepository;
@@ -35,6 +38,11 @@ public class DemoPerformance {
     private final PrevisionBudgetRepository previsions;
     private final EtatSaisiePerfRepository etats;
     private final ExecutionBudgetaire execution;
+    private final ParametreRepository parametres;
+    private final sn.gar.parametrage.ParametreService parametreService;
+
+    /** Code ministère fictif de la démonstration (codification OG-<ministère>-nn). */
+    public static final String CODE_MINISTERE = "27";
 
     private int an;
 
@@ -43,11 +51,13 @@ public class DemoPerformance {
                            IndicateurRepository indicateurs, CampagneCmrRepository campagnes, CibleRepository cibles,
                            ComplementIndicateurRepository complements, VersionSuiviRepository versions,
                            SuiviIndicateurRepository suivis, PrevisionBudgetRepository previsions,
-                           EtatSaisiePerfRepository etats, ExecutionBudgetaire execution) {
+                           EtatSaisiePerfRepository etats, ExecutionBudgetaire execution, ParametreRepository parametres,
+                           sn.gar.parametrage.ParametreService parametreService) {
         this.noeuds = noeuds; this.utilisateurs = utilisateurs; this.objectifs = objectifs; this.rattachements = rattachements;
         this.resultats = resultats; this.indicateurs = indicateurs; this.campagnes = campagnes; this.cibles = cibles;
         this.complements = complements; this.versions = versions; this.suivis = suivis; this.previsions = previsions;
-        this.etats = etats; this.execution = execution;
+        this.etats = etats; this.execution = execution; this.parametres = parametres;
+        this.parametreService = parametreService;
     }
 
     public boolean present() { return objectifs.count() > 0; }
@@ -58,15 +68,26 @@ public class DemoPerformance {
     /** À appeler dans une transaction, dans le contexte de l'organisation de démonstration. */
     public void peupler() {
         an = LocalDate.now().getYear();
-        UUID rprog = u("rprog"), cprog = u("cprog"), raction = u("raction"), dpb = u("dpb");
+        UUID rprog = u("rprog"), cprog = u("cprog"), raction = u("raction"), cep = u("cep");
+        Parametre pm = parametres.findByCle(ParametresParDefaut.CODE_MINISTERE).orElseGet(Parametre::new);
+        pm.setCle(ParametresParDefaut.CODE_MINISTERE);
+        pm.setValeur("\"" + CODE_MINISTERE + "\"");
+        pm.setModifiePar("demo");
+        parametres.save(pm);
+        parametreService.invaliderCache();
 
-        // ---------------------------------------------------------------- objectifs
-        ObjectifPerf og1 = objectif("OG-01", "GENERAL", "Faire du numérique un levier de croissance inclusive et de modernisation de l'État", null, null, cprog);
-        ObjectifPerf og2 = objectif("OG-02", "GENERAL", "Renforcer la gouvernance et le capital humain du secteur numérique", null, null, cprog);
+        // ---------------------------------------------------------------- objectifs (généraux saisis par la CEP, rattachés au PND)
+        String og = "OG-" + CODE_MINISTERE + "-";
+        ObjectifPerf og1 = objectif(og + "01", "GENERAL", "Faire du numérique un levier de croissance inclusive et de modernisation de l'État", null, null, cep);
+        og1.setAxePnd("PND-2025-AX1");
+        ObjectifPerf og2 = objectif(og + "02", "GENERAL", "Renforcer la gouvernance et le capital humain du secteur numérique", null, null, cep);
+        og2.setAxePnd("PND-2025-AX3");
+        objectifs.save(og1);
+        objectifs.save(og2);
         Noeud p1 = n("1"), p2 = n("2");
         ObjectifPerf os11 = objectif("OS-1-01", "SPECIFIQUE", "Étendre la couverture et la qualité des infrastructures numériques", p1, og1, rprog);
         ObjectifPerf os12 = objectif("OS-1-02", "SPECIFIQUE", "Développer les services publics en ligne et les compétences numériques", p1, og1, rprog);
-        ObjectifPerf os21 = objectif("OS-2-01", "SPECIFIQUE", "Moderniser le cadre juridique et le pilotage du secteur", p2, og2, cprog);
+        ObjectifPerf os21 = objectif("OS-2-01", "SPECIFIQUE", "Moderniser le cadre juridique et le pilotage du secteur", p2, og2, cep);
         rattacher("1.1", os11); rattacher("1.2", os11); rattacher("1.3", os12); rattacher("1.4", os12);
         rattacher("2.1", os21); rattacher("2.2", os21);
 
@@ -74,7 +95,7 @@ public class DemoPerformance {
         // prevus / realises : cumuls T1 à T4 (réalisés connus jusqu'à T3)
         Map<String, List<Indicateur>> parAction = new LinkedHashMap<>();
         parAction.put("1.1", resultat("1.1", "Le territoire est mieux couvert par le haut débit", raction, List.of(
-                new Ind("Taux de couverture de la population par le haut débit mobile", "POURCENTAGE", "%", "HAUSSE", "TRIMESTRIELLE", 2,
+                new Ind("Taux de couverture de la population en haut débit mobile", "POURCENTAGE", "%", "HAUSSE", "TRIMESTRIELLE", 2,
                         78, 84, new double[]{79, 80.5, 82, 84}, new double[]{79.2, 80.1, 81.0, 0}, 87, 90, 93),
                 new Ind("Kilomètres de fibre optique régionale posés", "NOMBRE", "km", "HAUSSE", "TRIMESTRIELLE", 1,
                         0, 600, new double[]{60, 200, 380, 600}, new double[]{55, 210, 390, 0}, 900, 1200, 1500))));
@@ -90,10 +111,10 @@ public class DemoPerformance {
                 new Ind("Nombre d'agents publics formés aux outils numériques", "NOMBRE", "agents", "HAUSSE", "TRIMESTRIELLE", 1,
                         1200, 5000, new double[]{1000, 2200, 3500, 5000}, new double[]{800, 1100, 1300, 0}, 8000, 11000, 14000))));
         parAction.put("2.1", resultat("2.1", "Le cadre juridique du numérique est modernisé", null, List.of(
-                new Ind("Date d'adoption du projet de loi sur les données personnelles", "DATE", null, "BAISSE", "TRIMESTRIELLE", 1,
+                new Ind("Date d'adoption de la loi sur les données personnelles", "DATE", null, "BAISSE", "TRIMESTRIELLE", 1,
                         0, an * 10000 + 1231, new double[]{0, 0, 0, an * 10000 + 1231}, new double[]{0, 0, 0, 0}, 0, 0, 0))));
         parAction.put("2.2", resultat("2.2", "Le secteur est piloté par les résultats", null, List.of(
-                new Ind("Délai moyen de production des rapports trimestriels de performance", "NOMBRE", "jours", "BAISSE", "TRIMESTRIELLE", 1,
+                new Ind("Délai moyen de production des rapports de performance", "NOMBRE", "jours", "BAISSE", "TRIMESTRIELLE", 1,
                         45, 30, new double[]{40, 36, 33, 30}, new double[]{42, 35, 31, 0}, 25, 20, 15))));
 
         // ---------------------------------------------------------------- CMR de la campagne N-1 (verrouillé, Objectif PAP de N)
@@ -101,24 +122,25 @@ public class DemoPerformance {
         campagne(an, "VERSION_INITIALE");
         parAction.forEach((code, inds) -> {
             Noeud a = n(code);
-            etat(WorkflowSaisiePerf.CIBLES, a, an - 1, -1, VALIDE, raction, dpb);   // entérinées par la DGB / DPB
-            etat(WorkflowSaisiePerf.COMPLEMENTS, a, an - 1, -1, VALIDE, raction, rprog);
+            etat(WorkflowSaisiePerf.CIBLES, a, an - 1, -1, VALIDE, raction, cprog);   // validées par le CPROG
+            etat(WorkflowSaisiePerf.COMPLEMENTS, a, an - 1, -1, VALIDE, raction, cprog);
         });
 
         // ---------------------------------------------------------------- campagne N : saisie en cours sur le programme 1
-        // 1.1 : pré-cibles du RACTION contrôlées par le CPROG, en attente d'arbitrage du RPROG
-        etat(WorkflowSaisiePerf.CIBLES, n("1.1"), an, -1, CONTROLE, raction, cprog);
-        etat(WorkflowSaisiePerf.COMPLEMENTS, n("1.1"), an, -1, VALIDE, raction, rprog);
-        etat(WorkflowSaisiePerf.COMPLEMENTS, n("1.2"), an, -1, SOUMIS, raction, null);
+        // 1.1 : cibles arrêtées par le RPROG et soumises au CPROG ; 1.3 : propositions du RACTION à reprendre par le RPROG
+        etat(WorkflowSaisiePerf.CIBLES, n("1.1"), an, -1, SOUMIS, raction, rprog);
+        etat(WorkflowSaisiePerf.CIBLES, n("1.3"), an, -1, PROPOSE, raction, null);
+        etat(WorkflowSaisiePerf.COMPLEMENTS, n("1.1"), an, -1, VALIDE, raction, cprog);
+        etat(WorkflowSaisiePerf.COMPLEMENTS, n("1.2"), an, -1, PROPOSE, raction, null);
 
-        // ---------------------------------------------------------------- suivi de l'exercice N : V0 à V2 clôturées, V3 ouverte
-        for (int v = 0; v <= 3; v++) version(v, v < 3);
+        // ---------------------------------------------------------------- suivi de l'exercice N : V0 à V2 historisées, V3 ouverte par chaque RPROG
+        for (int v = 0; v <= 3; v++) { version(p1, rprog, v, v < 3); version(p2, cprog, v, v < 3); }
         parAction.forEach((code, inds) -> {
             Noeud a = n(code);
             for (int v = 0; v <= 2; v++) etat(WorkflowSaisiePerf.SUIVI, a, an, v, VALIDE, raction, rprog);
             budget(a);
         });
-        etat(WorkflowSaisiePerf.SUIVI, n("1.2"), an, 3, SOUMIS, raction, null);   // en attente du contrôle du CPROG
+        etat(WorkflowSaisiePerf.SUIVI, n("1.2"), an, 3, SOUMIS, raction, null);   // en attente de validation par le RPROG
         etat(WorkflowSaisiePerf.SUIVI, n("1.1"), an, 3, BROUILLON, raction, null);
     }
 
@@ -134,7 +156,7 @@ public class DemoPerformance {
         int k = 1;
         for (Ind d : defs) {
             Indicateur i = new Indicateur();
-            i.setCode("IND-" + action + "-0" + k++);
+            i.setCode("IND-" + action + "-1-0" + k++);
             i.setLibelle(d.libelle());
             i.setFormat(d.format());
             i.setUnite(d.unite());
@@ -204,7 +226,7 @@ public class DemoPerformance {
         k.setExercice(exercice);
         k.setType(type);
         k.setTexte(switch (type) {
-            case "AXE_PND" -> "Axe 2 du PND : capital humain et transformation structurelle de l'économie";
+            case "AXE_PND" -> "PND-2025-AX1 — Économie compétitive et souveraineté";
             case "MODE_CALCUL" -> "POURCENTAGE".equals(d.format()) ? "Numérateur / dénominateur × 100, en cumul depuis le début de l'exercice"
                     : "Dénombrement cumulé depuis le début de l'exercice";
             case "METHODE_COLLECTE" -> "Relevé trimestriel par le service gestionnaire, consolidé par la CEP";
@@ -268,8 +290,10 @@ public class DemoPerformance {
         campagnes.save(c);
     }
 
-    private void version(int numero, boolean cloturee) {
+    private void version(Noeud programme, UUID rprog, int numero, boolean cloturee) {
         VersionSuivi v = new VersionSuivi();
+        v.setProgrammeId(programme.getId());
+        v.setOuvertePar(rprog);
         v.setExercice(an);
         v.setNumero(numero);
         v.setOuverteLe(OffsetDateTime.now().withMonth(Math.max(1, numero * 3 + 1)).withDayOfMonth(5));

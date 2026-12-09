@@ -23,21 +23,20 @@ import static sn.gar.performance.HabilitationsPerf.*;
 import static sn.gar.performance.WorkflowSaisiePerf.SUIVI;
 
 /**
- * Suivi infra-annuel de la performance (UC-PERF-06 à UC-PERF-08, UC-PERF-11 ; écran E-04).
+ * Suivi infra-annuel de la performance (spécification v0.2, CG-PERF-06 à 08 ; écran E-CMR-04).
  * <p>
- * Versions : V0 (janvier, répartition du prévisionnel), puis V1 à V4 en fin de trimestre. En version Vk,
+ * Versions par programme, ouvertes par le RPROG : V0 (janvier, répartition du prévisionnel), puis V1 à V4 en fin de
+ * trimestre, quand l'exécution du trimestre est disponible et la version précédente validée. En version Vk,
  * le réalisé du trimestre k se saisit, les réalisés antérieurs sont figés (PERF-04) et le prévisionnel des
  * trimestres suivants reste modifiable (PERF-01). Les valeurs sont cumulées depuis le début de l'exercice (PERF-10).
  * <p>
- * Appréciation de l'action (proposition à valider, PO-PERF-03), chaque axe vert ou rouge :
+ * Appréciation de l'action sur deux axes (spécification v0.2, C.4.3 ; formules PO-PERF-03 encore à confirmer) :
  * <ul>
- *   <li><b>Efficacité</b> : part pondérée des indicateurs dont le réalisé cumulé atteint la cible de la période
- *       (prévisionnel du trimestre, ou Objectif PAP en fin d'exercice), compte tenu du sens d'amélioration ;</li>
- *   <li><b>Efficience</b> : action efficace et CP consommés ≤ prévisionnel budgétaire CP de la période ;</li>
- *   <li><b>Cohérence</b> : rythme de réalisation (progression pondérée des indicateurs de la référence vers l'Objectif PAP,
- *       à défaut avancement physique pondéré des activités) rapporté au rythme de consommation (CP consommés / crédits ouverts)
- *       compris entre les deux bornes paramétrées.</li>
+ *   <li><b>Efficacité</b> : Teff = moyenne pondérée des taux d'efficacité des indicateurs (réalisé / cible de la période) ;</li>
+ *   <li><b>Efficience</b> : Teff / Tfin, Tfin = crédits consommés / crédits ouverts ;</li>
  * </ul>
+ * Le <b>rythme d'exécution</b> (AE engagées / AE ouvertes, CP consommés / CP ouverts, écart Δ = Teff − Tfin) est affiché
+ * en contexte, sans couleur d'appréciation.
  */
 @Service
 public class SuiviPerfService {
@@ -71,115 +70,141 @@ public class SuiviPerfService {
 
     // ================================================================ versions (UC-PERF-06)
 
-    public record VersionVue(int exercice, int numero, String libelle, String statut, OffsetDateTime ouverteLe, OffsetDateTime clotureeLe) {}
-    public record Versions(int exercice, List<VersionVue> versions, Integer courante, boolean peutOuvrir, String prochaine, boolean peutCloturer) {}
+    public record VersionVue(UUID programmeId, int exercice, int numero, String libelle, String statut, OffsetDateTime ouverteLe,
+                             OffsetDateTime clotureeLe) {}
+    /** conditions : préconditions d'ouverture de la version suivante non remplies (vide si elle peut s'ouvrir). */
+    public record Versions(UUID programmeId, int exercice, List<VersionVue> versions, Integer courante, boolean peutOuvrir,
+                           String prochaine, boolean peutCloturer, List<String> conditions) {}
 
     public static String libelleVersion(int numero) {
         return numero == 0 ? "V0 · répartition du prévisionnel (janvier)" : "V" + numero + " · fin du " + (numero == 1 ? "1er" : numero + "e") + " trimestre";
     }
 
     @Transactional(readOnly = true)
-    public Versions versions(Integer exercice) {
+    public Versions versions(UUID programmeId, Integer exercice) {
         int e = exercice != null ? exercice : LocalDate.now().getYear();
-        List<VersionVue> l = versions.findByExerciceOrderByNumeroAsc(e).stream().map(SuiviPerfService::vue).toList();
+        Noeud p = programme(programmeId);
+        List<VersionVue> l = versions.findByProgrammeIdAndExerciceOrderByNumeroAsc(p.getId(), e).stream().map(SuiviPerfService::vue).toList();
         Integer cour = l.isEmpty() ? null : l.get(l.size() - 1).numero();
         String prochaine = cour == null ? "V0" : cour < 4 ? "V" + (cour + 1) : null;
         boolean ouverte = !l.isEmpty() && "OUVERTE".equals(l.get(l.size() - 1).statut());
-        return new Versions(e, l, cour, peutOuvrir() && prochaine != null, prochaine, peutOuvrir() && ouverte);
+        boolean rprog = hab.peut(p, Permission.OUVRIR_VERSION_SUIVI);
+        List<String> conditions = prochaine == null ? List.of() : conditionsOuverture(p, e, cour == null ? 0 : cour + 1);
+        return new Versions(p.getId(), e, l, cour, rprog && prochaine != null && conditions.isEmpty(), prochaine,
+                cour != null && cour == 4 && ouverte && hab.peut(p, Permission.VALIDER_CPROG), conditions);
     }
 
     private static VersionVue vue(VersionSuivi v) {
-        return new VersionVue(v.getExercice(), v.getNumero(), libelleVersion(v.getNumero()), v.getStatut(), v.getOuverteLe(), v.getClotureeLe());
+        return new VersionVue(v.getProgrammeId(), v.getExercice(), v.getNumero(), libelleVersion(v.getNumero()), v.getStatut(),
+                v.getOuverteLe(), v.getClotureeLe());
     }
 
-    /** PO-PERF-06 : la DGB / DPB ouvre et clôture les versions officielles, synchronisées pour tout le ministère. */
-    private boolean peutOuvrir() {
-        return hab.peutGlobal(Permission.OUVRIR_VERSION_SUIVI);
+    private Noeud programme(UUID id) {
+        Noeud p = hab.noeud(id);
+        if (p.getParentId() != null) throw ApiException.invalide("Le suivi se pilote par programme");
+        if (!hab.peutVoir(p)) throw ApiException.interdit("Ce programme est hors de votre périmètre");
+        return p;
+    }
+
+    /** Préconditions de CG-PERF-06 : CMR verrouillé (LFI), exécution du trimestre disponible, version précédente validée. */
+    private List<String> conditionsOuverture(Noeud p, int e, int numero) {
+        List<String> c = new ArrayList<>();
+        CampagneCmr cm = cmr.campagne(e - 1);
+        if (!"VERSION_LFI".equals(cm.getPhase()))
+            c.add("Le CMR de la campagne " + (e - 1) + " doit être en version LFI (phase actuelle : " + cm.getPhase() + ")");
+        if (numero >= 1) {
+            if (execution.periode(e, numero).isEmpty())
+                c.add("Données d'exécution du trimestre " + e + "-T" + numero + " indisponibles dans le MS Crédits");
+            for (Noeud a : actions(p)) {
+                if (referentiel.indicateursAction(a.getId(), e).isEmpty()) continue;
+                EtatSaisiePerf s = workflow.etat(SUIVI, a.getId(), e, numero - 1);
+                if (!VALIDE.equals(s.getEtat())) c.add(a.getCode() + " : suivi V" + (numero - 1) + " non validé (" + s.getEtat() + ")");
+            }
+        }
+        return c;
     }
 
     public record Ouverture(VersionVue version, List<String> avertissements) {}
 
     /**
-     * Passage à la version suivante : historisation de l'état précédent (instantané), clôture de la version précédente
-     * (lecture seule), réalisés des trimestres clos figés, prévisionnel conservé et modifiable.
+     * CG-PERF-06 : le RPROG passe son programme à la version suivante. La version précédente est historisée (instantané)
+     * et passe en lecture seule ; les réalisés des trimestres clos sont figés, le prévisionnel reste modifiable.
      */
     @Transactional
-    public Ouverture ouvrirVersionSuivante(Integer exercice) {
-        if (!peutOuvrir()) throw ApiException.interdit("Les versions officielles de suivi sont ouvertes et clôturées par la DGB / DPB (PO-PERF-06)");
+    public Ouverture ouvrirVersionSuivante(UUID programmeId, Integer exercice) {
         int e = exercice != null ? exercice : LocalDate.now().getYear();
-        List<VersionSuivi> l = versions.findByExerciceOrderByNumeroAsc(e);
+        Noeud p = programme(programmeId);
+        hab.exiger(p, Permission.OUVRIR_VERSION_SUIVI, "ouvrir la version de suivi du programme (RPROG)");
+        List<VersionSuivi> l = versions.findByProgrammeIdAndExerciceOrderByNumeroAsc(p.getId(), e);
         int numero = l.isEmpty() ? 0 : l.get(l.size() - 1).getNumero() + 1;
         if (numero > 4) throw ApiException.conflit("La version V4 clôture déjà la mesure de performance de l'exercice " + e);
-        List<String> avert = new ArrayList<>();
-        if (numero == 0) {
-            CampagneCmr c = cmr.campagne(e - 1);
-            if (!"VERSION_LFI".equals(c.getPhase()))
-                throw ApiException.conflit("Le CMR de la campagne " + (e - 1) + " doit être verrouillé (version finale LFI) avant d'ouvrir le suivi " + e);
-        } else {
-            if (execution.periode(e, numero).isEmpty())
-                throw ApiException.conflit("Période " + e + "-T" + numero + " absente : données d'exécution du trimestre indisponibles");
-            VersionSuivi prec = l.get(l.size() - 1);
-            if (estCourante(prec)) avert.addAll(cloturer(prec));
-        }
+        List<String> conditions = conditionsOuverture(p, e, numero);
+        if (!conditions.isEmpty()) throw ApiException.conflit("Ouverture de V" + numero + " impossible : " + String.join(" ; ", conditions));
+        if (!l.isEmpty() && estCourante(l.get(l.size() - 1))) cloturer(p, l.get(l.size() - 1));
         VersionSuivi v = new VersionSuivi();
+        v.setProgrammeId(p.getId());
         v.setExercice(e);
         v.setNumero(numero);
+        v.setOuvertePar(hab.moi());
         versions.save(v);
-        audit.tracer("SUIVI_VERSION_OUVERTE", "VERSION_SUIVI", v.getId(), "Exercice " + e + " : V" + numero
-                + (avert.isEmpty() ? "" : " ; " + avert.size() + " avertissement(s)"));
-        return new Ouverture(vue(v), avert);
+        audit.tracer("SUIVI_VERSION_OUVERTE", "VERSION_SUIVI", v.getId(), p.getCode() + " exercice " + e + " : V" + numero);
+        return new Ouverture(vue(v), List.of());
     }
 
-    /** Clôture de la version courante sans ouvrir la suivante (fin d'exercice après V4, arrêté de la DGB). */
+    /** Clôture de V4 en fin d'exercice (alimente le RAP) ; confiée au CPROG en attendant l'arbitrage PO-PERF-07. */
     @Transactional
-    public Ouverture cloturerVersion(Integer exercice) {
-        if (!peutOuvrir()) throw ApiException.interdit("Les versions officielles de suivi sont ouvertes et clôturées par la DGB / DPB (PO-PERF-06)");
+    public Ouverture cloturerVersion(UUID programmeId, Integer exercice) {
         int e = exercice != null ? exercice : LocalDate.now().getYear();
-        List<VersionSuivi> l = versions.findByExerciceOrderByNumeroAsc(e);
-        if (l.isEmpty() || !estCourante(l.get(l.size() - 1))) throw ApiException.conflit("Aucune version ouverte pour l'exercice " + e);
+        Noeud p = programme(programmeId);
+        hab.exiger(p, Permission.VALIDER_CPROG, "clôturer la version V4 (CPROG, PO-PERF-07)");
+        List<VersionSuivi> l = versions.findByProgrammeIdAndExerciceOrderByNumeroAsc(p.getId(), e);
+        if (l.isEmpty() || !estCourante(l.get(l.size() - 1)) || l.get(l.size() - 1).getNumero() != 4)
+            throw ApiException.conflit("Seule la version V4 ouverte se clôture explicitement ; les autres le sont à l'ouverture de la suivante");
         VersionSuivi v = l.get(l.size() - 1);
-        List<String> avert = cloturer(v);
-        audit.tracer("SUIVI_VERSION_CLOTUREE", "VERSION_SUIVI", v.getId(), "Exercice " + e + " : V" + v.getNumero()
+        List<String> avert = cloturer(p, v);
+        audit.tracer("SUIVI_VERSION_CLOTUREE", "VERSION_SUIVI", v.getId(), p.getCode() + " exercice " + e + " : V4"
                 + (avert.isEmpty() ? "" : " ; " + avert.size() + " avertissement(s)"));
         return new Ouverture(vue(v), avert);
     }
 
     /** Historise la version (instantané), la fige en lecture seule et signale les actions non validées. */
-    private List<String> cloturer(VersionSuivi v) {
+    private List<String> cloturer(Noeud p, VersionSuivi v) {
         List<String> avert = new ArrayList<>();
-        for (Noeud a : actions()) {
+        for (Noeud a : actions(p)) {
             EtatSaisiePerf s = workflow.etat(SUIVI, a.getId(), v.getExercice(), v.getNumero());
             if (!referentiel.indicateursAction(a.getId(), v.getExercice()).isEmpty() && !VALIDE.equals(s.getEtat()))
                 avert.add(a.getCode() + " : suivi V" + v.getNumero() + " non validé (" + s.getEtat() + ")");
         }
-        instantane(v.getExercice(), v.getNumero());
+        instantane(p, v.getExercice(), v.getNumero());
         v.setStatut("CLOTUREE");
         v.setClotureeLe(OffsetDateTime.now());
         versions.save(v);
         return avert;
     }
 
-    private void instantane(int exercice, int numero) {
+    private void instantane(Noeud prog, int exercice, int numero) {
+        Set<UUID> acts = new HashSet<>(actions(prog).stream().map(Noeud::getId).toList());
+        Set<UUID> inds = new HashSet<>();
+        acts.forEach(a -> referentiel.indicateursAction(a, exercice).forEach(i -> inds.add(i.getId())));
         Map<String, Object> d = new LinkedHashMap<>();
+        d.put("programme", prog.getCode());
         d.put("version", numero);
-        d.put("suivi", suivis.findByExercice(exercice).stream().map(s -> Arrays.asList(s.getIndicateurId(), s.getTrimestre(),
-                s.getValeurPrevue(), s.getValeurRealisee(), s.getCommentaireEcart())).toList());
-        d.put("previsions", previsions.findByExercice(exercice).stream().map(p -> Arrays.asList(p.getActionId(), p.getTrimestre(),
-                p.getCategorie(), p.getMontant())).toList());
+        d.put("suivi", suivis.findByExercice(exercice).stream().filter(s -> inds.contains(s.getIndicateurId()))
+                .map(s -> Arrays.asList(s.getIndicateurId(), s.getTrimestre(), s.getValeurPrevue(), s.getValeurRealisee(), s.getCommentaireEcart())).toList());
+        d.put("previsions", previsions.findByExercice(exercice).stream().filter(p -> acts.contains(p.getActionId()))
+                .map(p -> Arrays.asList(p.getActionId(), p.getTrimestre(), p.getCategorie(), p.getMontant())).toList());
         HistoriquePerf h = new HistoriquePerf();
         h.setObjet("SUIVI");
         h.setExercice(exercice);
-        h.setLibelle("Clôture de la version V" + numero);
+        h.setLibelle(prog.getCode() + " : historisation de la version V" + numero);
         try { h.setDonnees(json.writeValueAsString(d)); }
         catch (Exception x) { throw new IllegalStateException(x); }
         h.setCreePar(courant.identifiant());
         historiques.save(h);
     }
 
-    private List<Noeud> actions() {
-        List<Noeud> res = new ArrayList<>();
-        for (Noeud p : noeuds.findByParentIdIsNullOrderByCodeAsc()) res.addAll(noeuds.findByParentIdOrderByCodeAsc(p.getId()));
-        return res;
+    private List<Noeud> actions(Noeud programme) {
+        return noeuds.findByParentIdOrderByCodeAsc(programme.getId());
     }
 
     // ================================================================ lecture (E-04)
@@ -198,7 +223,7 @@ public class SuiviPerfService {
      * = moyenne pondérée des Teff bruts (information), tauxFinancier = Tfin (%) sur la
      * base retenue (AE ou CP), indiceEfficience = Teff / Tfin, ecartCoherence = Δ = Teff − Tfin (points).
      */
-    public record Appreciation(int trimestre, Axe efficacite, Axe efficience, Axe coherence, BigDecimal tauxEfficacite, BigDecimal tauxEfficaciteBrut,
+    public record Appreciation(int trimestre, Axe efficacite, Axe efficience, Axe rythmeExecution, BigDecimal tauxEfficacite, BigDecimal tauxEfficaciteBrut,
                                String baseFinanciere, BigDecimal tauxFinancier, BigDecimal tauxFinancierAe, BigDecimal tauxFinancierCp,
                                BigDecimal indiceEfficience, BigDecimal ecartCoherence) {}
     public record ActionSuivi(UUID id, String code, String libelle, List<IndicateurSuivi> indicateurs,
@@ -213,7 +238,7 @@ public class SuiviPerfService {
         Noeud p = hab.noeud(programmeId);
         if (p.getParentId() != null) throw ApiException.invalide("Le suivi se consulte par programme");
         if (!hab.peutVoir(p)) throw ApiException.interdit("Ce programme est hors de votre périmètre");
-        VersionSuivi v = version(e, numero);
+        VersionSuivi v = version(p.getId(), e, numero);
         List<ActionSuivi> acts = new ArrayList<>();
         for (Noeud a : noeuds.findByParentIdOrderByCodeAsc(p.getId())) {
             if (!hab.peutVoir(a)) continue;
@@ -222,8 +247,8 @@ public class SuiviPerfService {
         return new SuiviProgramme(p.getId(), p.getCode(), p.getLibelle(), e, v == null ? null : vue(v), estCourante(v), acts);
     }
 
-    private VersionSuivi version(int exercice, Integer numero) {
-        List<VersionSuivi> l = versions.findByExerciceOrderByNumeroAsc(exercice);
+    private VersionSuivi version(UUID programmeId, int exercice, Integer numero) {
+        List<VersionSuivi> l = versions.findByProgrammeIdAndExerciceOrderByNumeroAsc(programmeId, exercice);
         if (l.isEmpty()) return null;
         if (numero == null) return l.get(l.size() - 1);
         return l.stream().filter(x -> x.getNumero() == numero).findFirst()
@@ -400,26 +425,23 @@ public class SuiviPerfService {
                     + " < " + seuilEff.toPlainString() + " (budget consommé plus vite que les résultats)");
         }
 
-        // 4. Cohérence : écart Δ = Teff − Tfin.
+        // 4. Rythme d'exécution (contexte, sans couleur) : AE engagées / AE ouvertes, CP consommés / CP ouverts, écart Δ = Teff − Tfin.
         BigDecimal tol = parametres.nombre(ParametresParDefaut.COHERENCE_TOLERANCE), alerte = parametres.nombre(ParametresParDefaut.COHERENCE_ALERTE);
         BigDecimal delta = teff == null || tfin == null ? null : teff.subtract(tfin).setScale(1, RoundingMode.HALF_UP);
-        Axe coherence;
-        if (delta == null) coherence = new Axe(null, "Efficacité ou exécution financière non disponible");
+        Axe rythme;
+        if (!disponible) rythme = new Axe(null, "Exécution du trimestre non disponible dans le MS Crédits");
         else {
-            String d = "Δ = Teff − Tfin = " + (delta.signum() > 0 ? "+" : "") + delta.toPlainString() + " points";
-            if (delta.abs().compareTo(tol) <= 0)
-                coherence = new Axe(VERT, "Exécution cohérente : " + d + " (tolérance ±" + tol.toPlainString() + ")");
-            else if (delta.compareTo(alerte.negate()) < 0)
-                coherence = new Axe(ROUGE, "Sur-consommation sans résultat, alerte critique : " + d
-                        + " (dérive des coûts, avances sans livrables ou mauvaise imputation)");
-            else if (delta.compareTo(alerte) > 0)
-                coherence = new Axe(ORANGE, "Sous-consommation avec bon résultat, alerte de sincérité / trésorerie : " + d
-                        + " (cible sous-estimée, paiements en instance, décalage AE/CP ou financement hors budget)");
-            else
-                coherence = new Axe(ORANGE, "Écart à surveiller : " + d + " (au-delà de la tolérance ±" + tol.toPlainString()
-                        + ", en deçà du seuil d'alerte ±" + alerte.toPlainString() + ")");
+            StringBuilder d = new StringBuilder("AE engagées / AE " + (surPrevision ? "budgétisées" : "ouvertes") + " : " + (tfinAe == null ? "n.d." : pct(tfinAe))
+                    + " ; CP consommés / CP " + (surPrevision ? "budgétisés" : "ouverts") + " : " + (tfinCp == null ? "n.d." : pct(tfinCp)));
+            if (delta != null) {
+                d.append(" ; écart Δ = Teff − Tfin = ").append(delta.signum() > 0 ? "+" : "").append(delta.toPlainString()).append(" points");
+                if (delta.compareTo(alerte.negate()) < 0) d.append(" (consommation nettement plus rapide que les résultats)");
+                else if (delta.compareTo(alerte) > 0) d.append(" (résultats nettement en avance sur la consommation)");
+                else if (delta.abs().compareTo(tol) <= 0) d.append(" (rythmes concordants)");
+            }
+            rythme = new Axe(null, d.toString());
         }
-        return new Appreciation(k, efficacite, efficience, coherence, teff, teffBrut, base + " · " + refLib, tfin, tfinAe, tfinCp, indice, delta);
+        return new Appreciation(k, efficacite, efficience, rythme, teff, teffBrut, base + " · " + refLib, tfin, tfinAe, tfinCp, indice, delta);
     }
 
     /** Crédits de référence de Tfin : budgétisés pour la période (prévisionnel cumulé, à défaut ouverts au prorata) ou ouverts. */
@@ -451,8 +473,8 @@ public class SuiviPerfService {
     public ActionSuivi enregistrer(UUID actionId, Integer exercice, SaisieForm f) {
         int e = exercice != null ? exercice : LocalDate.now().getYear();
         Noeud a = action(actionId);
-        VersionSuivi v = version(e, null);
-        if (!estCourante(v)) throw ApiException.conflit("Aucune version de suivi ouverte pour l'exercice " + e);
+        VersionSuivi v = version(a.getParentId(), e, null);
+        if (!estCourante(v)) throw ApiException.conflit("Aucune version de suivi ouverte pour le programme, exercice " + e);
         int k = v.getNumero();
         hab.exiger(a, Permission.SAISIR_SUIVI_PERF, "saisir le suivi de performance");
         workflow.avantSaisie(SUIVI, a.getId(), e, k, false);
@@ -524,8 +546,8 @@ public class SuiviPerfService {
     public ActionSuivi transition(UUID actionId, String quoi, Integer exercice, String motif) {
         int e = exercice != null ? exercice : LocalDate.now().getYear();
         Noeud a = action(actionId);
-        VersionSuivi v = version(e, null);
-        if (v == null) throw ApiException.conflit("Aucune version de suivi pour l'exercice " + e);
+        VersionSuivi v = version(a.getParentId(), e, null);
+        if (v == null) throw ApiException.conflit("Aucune version de suivi pour le programme, exercice " + e);
         if ("soumettre".equals(quoi) && !estCourante(v)) throw ApiException.conflit("La version V" + v.getNumero() + " est clôturée");
         workflow.transition(SUIVI, a, e, v.getNumero(), quoi, motif, etat -> controlerSoumission(a, e, v));
         return actionSuivi(a, e, v);
@@ -586,7 +608,7 @@ public class SuiviPerfService {
         int e = exercice != null ? exercice : LocalDate.now().getYear();
         Noeud p = hab.noeud(programmeId);
         if (!hab.peutVoir(p)) throw ApiException.interdit("Ce programme est hors de votre périmètre");
-        VersionSuivi v = version(e, null);
+        VersionSuivi v = version(p.getId(), e, null);
         CmrService.ProgrammeCmr c = cmr.programme(programmeId, e);
         Map<UUID, CmrService.IndicateurCmr> ciblesN = new HashMap<>();
         c.actions().forEach(a -> a.resultats().forEach(r -> r.indicateurs().forEach(i -> ciblesN.put(i.id(), i))));
