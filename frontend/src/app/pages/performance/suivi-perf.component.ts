@@ -6,7 +6,7 @@ import { ApiService, messageErreur } from '../../core/api.service';
 import { ActionSuivi, Axe, ProgrammeRef, SuiviProgramme, Versions } from '../../core/modeles';
 import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
 
-/** E-04 · Suivi de la performance : réalisé du trimestre clos, prévisionnel réajusté, justification des écarts, appréciation. */
+/** E-PERF-04 · Suivi de la performance (CIR-05) : réalisé du trimestre clos, prévisionnel réajusté, justification des écarts, appréciation. */
 @Component({
   selector: 'gar-suivi-perf',
   standalone: true,
@@ -15,7 +15,7 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
   <div class="page">
     <div class="entete-page">
       <div>
-        <div class="surtitre"><span class="num">E-04</span>Suivi infra-annuel · exercice {{ exercice() }}</div>
+        <div class="surtitre"><span class="num">E-PERF-04</span>Suivi infra-annuel · exercice {{ exercice() }}</div>
         <h1>Suivi de la performance</h1>
         <div class="barre-degrade"></div>
         <div class="sous-titre">Valeurs cumulées depuis le début de l'exercice. Les réalisés des trimestres clos sont figés ; l'exécution budgétaire provient des décaissements validés.</div>
@@ -27,14 +27,20 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
         <select [ngModel]="version()" (ngModelChange)="version.set($event); charger()" style="width:auto">
           @for (v of versions()?.versions ?? []; track v.numero) { <option [ngValue]="v.numero">{{ v.libelle }}{{ v.statut === 'CLOTUREE' ? ' (clôturée)' : '' }}</option> }
         </select>
-        @if (versions()?.peutCloturer) { <button class="btn secondaire" (click)="cloturerVersion()">Clôturer la version courante</button> }
+        @if (versions()?.peutCloturer) { <button class="btn secondaire" (click)="cloturerVersion()">Clôturer V4 (CPROG)</button> }
         @if (versions()?.peutOuvrir) { <button class="btn secondaire" (click)="ouvrirVersion()">Ouvrir {{ versions()!.prochaine }}</button> }
       </div>
     </div>
     @if (message()) { <div class="message succes">{{ message() }}</div> }
     @if (avertissements().length) { <div class="message attention">@for (a of avertissements(); track a) { <div>{{ a }}</div> }</div> }
     @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
-    @if (versions() && !versions()!.versions.length) { <div class="vide">Aucune version de suivi ouverte pour l'exercice {{ exercice() }} (V0 s'ouvre en janvier, une fois le CMR verrouillé).</div> }
+    @if (versions(); as v) {
+      @if (!v.versions.length) { <div class="vide">Aucune version de suivi ouverte pour ce programme sur l'exercice {{ exercice() }}. Le RPROG ouvre V0 en janvier, une fois le CMR de la campagne {{ exercice() - 1 }} passé en version LFI.</div> }
+      @if (v.prochaine && v.conditions.length) {
+        <div class="message attention"><strong>Ouverture de {{ v.prochaine }} pas encore possible :</strong>
+          <ul style="margin:4px 0 0 18px">@for (c of v.conditions; track c) { <li>{{ c }}</li> }</ul></div>
+      }
+    }
 
     @if (suivi(); as s) {
       <div class="onglets">
@@ -50,15 +56,15 @@ import { LibellePipe, MontantPipe, PctPipe } from '../../shared/format.pipes';
 
         @if (a.appreciation; as ap) {
           <div class="section">
-            <h3>Appréciation de la performance · T{{ ap.trimestre }} <span class="petit discret">(ratios UEMOA croisant le CMR et les crédits)</span></h3>
+            <h3>Appréciation de la performance · T{{ ap.trimestre }} <span class="petit discret">(deux axes ; le rythme d'exécution est donné en contexte)</span></h3>
             <div class="triangle">
               <div><div class="axe">Efficacité</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.efficacite }"></ng-container></div>
               <div><div class="axe">Efficience</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.efficience }"></ng-container></div>
-              <div><div class="axe">Cohérence</div><ng-container *ngTemplateOutlet="axe; context: { $implicit: ap.coherence }"></ng-container></div>
+              <div><div class="axe">Rythme d'exécution <small class="discret">(contexte)</small></div><div class="petit">{{ ap.rythmeExecution.explication }}</div></div>
             </div>
             <p class="petit discret" style="margin-top:6px">Teff retenu {{ ap.tauxEfficacite | pct }} (brut {{ ap.tauxEfficaciteBrut | pct }}, chaque indicateur plafonné à 100 %) · Tfin {{ ap.tauxFinancier | pct }} ({{ ap.baseFinanciere }} ;
               AE {{ ap.tauxFinancierAe | pct }}, CP {{ ap.tauxFinancierCp | pct }}) · indice d'efficience {{ ap.indiceEfficience ?? '–' }}
-              · écart de cohérence Δ {{ ap.ecartCoherence ?? '–' }} points</p>
+              · Δ = Teff − Tfin : {{ ap.ecartCoherence ?? '–' }} points</p>
           </div>
         }
 
@@ -168,14 +174,16 @@ export class SuiviPerfComponent {
   }
 
   chargerVersions() {
-    this.api.perfVersions(this.exercice()).subscribe({
+    const p = this.programmeId();
+    if (!p) return;
+    this.api.perfVersions(p, this.exercice()).subscribe({
       next: v => { this.versions.set(v); this.version.set(v.courante); this.charger(); }, error: e => this.erreur.set(messageErreur(e)) });
   }
 
   choisirProgramme(id: string) {
     this.programmeId.set(id); this.actionId.set(null);
     this.router.navigate([], { queryParams: { programme: id }, replaceUrl: true });
-    this.charger();
+    this.chargerVersions();
   }
 
   charger() {
@@ -223,16 +231,16 @@ export class SuiviPerfComponent {
   }
 
   cloturerVersion() {
-    if (!confirm('Clôturer la version courante ? Elle sera historisée et passera en lecture seule pour tout le ministère.')) return;
-    this.api.perfCloturerVersion(this.exercice()).subscribe({
+    if (!confirm('Clôturer V4 ? La mesure de performance de l\'exercice sera historisée et passera en lecture seule pour ce programme.')) return;
+    this.api.perfCloturerVersion(this.programmeId()!, this.exercice()).subscribe({
       next: r => { this.avertissements.set(r.avertissements); this.ok(`${r.version.libelle} clôturée`); this.chargerVersions(); },
       error: e => this.erreur.set(messageErreur(e))
     });
   }
 
   ouvrirVersion() {
-    if (!confirm(`Ouvrir ${this.versions()?.prochaine} ? La version courante sera clôturée et historisée.`)) return;
-    this.api.perfOuvrirVersion(this.exercice()).subscribe({
+    if (!confirm(`Ouvrir ${this.versions()?.prochaine} ? La version courante du programme sera clôturée et historisée.`)) return;
+    this.api.perfOuvrirVersion(this.programmeId()!, this.exercice()).subscribe({
       next: r => { this.avertissements.set(r.avertissements); this.ok(`${r.version.libelle} ouverte`); this.chargerVersions(); },
       error: e => this.erreur.set(messageErreur(e))
     });

@@ -134,11 +134,14 @@ export interface ElementRef {
   id: string; type: string; code: string; libelle: string; statut: string; anneeFinValidite: number | null;
   etat: string; motif: string | null; parentId: string | null; droits: DroitsRef; details: Record<string, any>; prochaineEtape: string | null;
 }
-export interface VerrouRef { exercice: number; verrouille: boolean; motif: string | null; modifieLe: string | null; peutModifier: boolean; }
+/** Gel du référentiel selon la phase de la campagne : LIBRE, CORRECTION (motif requis) ou FIGE. */
+export interface GelRef { campagne: number | null; phase: string | null; gel: 'LIBRE' | 'CORRECTION' | 'FIGE'; explication: string; }
+export interface AxePnd { codeAxe: string; libelle: string; }
 export interface ActionRef { id: string; code: string; libelle: string; objectifSpecifiqueId: string | null; }
 export interface ProgrammeRef { id: string; code: string; libelle: string; actions: ActionRef[]; droits: DroitsRef; }
 export interface ReferentielPerf {
-  programmes: ProgrammeRef[]; objectifs: ElementRef[]; resultats: ElementRef[]; indicateurs: ElementRef[]; droitsMinistere: DroitsRef; verrou: VerrouRef;
+  programmes: ProgrammeRef[]; objectifs: ElementRef[]; resultats: ElementRef[]; indicateurs: ElementRef[]; droitsMinistere: DroitsRef; gel: GelRef;
+  axesPnd: AxePnd[]; sourceCadrage: string; codeMinistere: string;
 }
 export interface CampagneVue { exercice: number; phase: string; rangPhase: number; saisieOuverte: boolean; modifieLe: string; peutChangerPhase: boolean; phases: string[]; }
 export interface EtatVue { etat: string; motif: string | null; soumisLe: string | null; valideLe: string | null; prochaineEtape: string | null; }
@@ -150,22 +153,54 @@ export interface IndicateurCmr { id: string; code: string; libelle: string; form
 export interface ResultatCmr { id: string; code: string; libelle: string; indicateurs: IndicateurCmr[]; }
 /** Crédits AE / CP (double comptabilité UEMOA), lus à la source à chaque affichage. */
 export interface Credits { exercice: number; aeLfi: number; cpLfi: number; aeOuverts: number; cpOuverts: number; }
-export interface DroitsActionCmr { saisirCibles: boolean; proposerCibles: boolean; saisirComplements: boolean; validerCibles: boolean; validerComplements: boolean; retourner: boolean; soumettreCibles: boolean; arbitrerCibles: boolean; }
+export interface DroitsActionCmr { saisirCibles: boolean; proposerCibles: boolean; saisirComplements: boolean; validerCibles: boolean; validerComplements: boolean; retourner: boolean; soumettreCibles: boolean; reprendreCibles: boolean; }
 export interface ActionCmr { id: string; code: string; libelle: string; objectifSpecifiqueCode: string | null; objectifSpecifique: string | null; resultats: ResultatCmr[]; cibles: EtatVue; complements: EtatVue; droits: DroitsActionCmr; credits: Credits[]; }
 export interface ProgrammeCmr { id: string; code: string; libelle: string; campagne: CampagneVue; actions: ActionCmr[]; credits: Credits[]; creditsLusLe: string; sourceCredits: string; }
-export interface VersionVue { exercice: number; numero: number; libelle: string; statut: string; ouverteLe: string; clotureeLe: string | null; }
-export interface Versions { exercice: number; versions: VersionVue[]; courante: number | null; peutOuvrir: boolean; prochaine: string | null; peutCloturer: boolean; }
+export interface VersionVue { programmeId: string; exercice: number; numero: number; libelle: string; statut: string; ouverteLe: string; clotureeLe: string | null; }
+export interface Versions { programmeId: string; exercice: number; versions: VersionVue[]; courante: number | null; peutOuvrir: boolean; prochaine: string | null; peutCloturer: boolean; conditions: string[]; }
 export interface TrimestreSuivi { trimestre: number; prevu: number | null; realise: number | null; prevuModifiable: boolean; realiseModifiable: boolean; fige: boolean; ciblePeriode: number | null; atteint: boolean | null; tauxEfficacite: number | null; }
 export interface IndicateurSuivi { id: string; code: string; libelle: string; resultatAttendu: string; format: string; unite: string | null; sensSouhaite: string; periodiciteMesure: string; poids: number; reference: number | null; objectifPap: number | null; trimestres: TrimestreSuivi[]; commentaireEcart: string | null; justificationRequise: boolean; progression: number | null; }
 export interface ExecutionTrim { trimestre: number; disponible: boolean; aeEngagees: number | null; cpLiquides: number | null; cpPayes: number | null; consomme: number | null; app: number | null; }
 export interface BudgetTrim { trimestre: number; prevuAe: number | null; prevuCp: number | null; prevuModifiable: boolean; execution: ExecutionTrim | null; }
 export interface Axe { statut: 'VERT' | 'ORANGE' | 'ROUGE' | null; explication: string; }
-/** Ratios UEMOA : Teff (%), Tfin (%) en AE et CP, indice d'efficience Teff / Tfin, écart de cohérence Δ = Teff − Tfin (points). */
-export interface Appreciation { trimestre: number; efficacite: Axe; efficience: Axe; coherence: Axe; tauxEfficacite: number | null; tauxEfficaciteBrut: number | null; baseFinanciere: string; tauxFinancier: number | null; tauxFinancierAe: number | null; tauxFinancierCp: number | null; indiceEfficience: number | null; ecartCoherence: number | null; }
+/** Deux axes (efficacité Teff, efficience Teff / Tfin) ; rythme d'exécution en contexte (AE engagées / ouvertes, CP consommés / ouverts, Δ = Teff − Tfin). */
+export interface Appreciation { trimestre: number; efficacite: Axe; efficience: Axe; rythmeExecution: Axe; tauxEfficacite: number | null; tauxEfficaciteBrut: number | null; baseFinanciere: string; tauxFinancier: number | null; tauxFinancierAe: number | null; tauxFinancierCp: number | null; indiceEfficience: number | null; ecartCoherence: number | null; }
 export interface ActionSuivi { id: string; code: string; libelle: string; indicateurs: IndicateurSuivi[]; credits: Credits; budget: BudgetTrim[]; appreciation: Appreciation | null; etat: EtatVue | null; peutSaisir: boolean; peutValider: boolean; peutRetourner: boolean; }
 export interface SuiviProgramme { id: string; code: string; libelle: string; exercice: number; version: VersionVue | null; versionOuverte: boolean; actions: ActionSuivi[]; }
 export interface LigneSynthesePerf { actionId: string; actionCode: string; actionLibelle: string; indicateurId: string; code: string; libelle: string; format: string; unite: string | null; reference: number | null; objectifPap: number | null; n1: number | null; n2: number | null; n3: number | null; trimestreRealise: number | null; dernierRealise: number | null; ecart: number | null; atteint: boolean | null; }
 export interface SyntheseIndicateurs { programmeId: string; code: string; libelle: string; exercice: number; version: VersionVue | null; nbIndicateursActifs: number; nbCiblesRenseignees: number; lignes: LigneSynthesePerf[]; appreciations: Record<string, Appreciation>; }
 export interface CompteEtats { total: number; brouillon: number; soumis: number; valide: number; obsolete: number; }
-export interface SuiviProgrammeResume { id: string; code: string; libelle: string; nbActions: number; nbValidees: number; efficaces: number; efficientes: number; coherentes: number; appreciees: number; }
-export interface TableauBordPerf { referentiel: Record<string, CompteEtats>; cmr: SyntheseCmr; versions: Versions; suivi: SuiviProgrammeResume[]; }
+export interface SuiviProgrammeResume { id: string; code: string; libelle: string; version: VersionVue | null; nbActions: number; nbValidees: number; efficaces: number; efficientes: number; appreciees: number; }
+export interface TableauBordPerf { referentiel: Record<string, CompteEtats>; cmr: SyntheseCmr; exercice: number; suivi: SuiviProgrammeResume[]; gel: GelRef; }
+
+// ================================================================ Rédaction des documents (GAR)
+export interface EntreeCatalogue { code: string; titre: string; source: string; usage: string; parametres: string; disponible: boolean; }
+export interface LigneTableau { niveau: number; cellules: string[]; }
+export interface TableauDonnees { code: string; titre: string; source: string; versionSource: string | null; disponible: boolean; message: string | null; colonnes: string[]; lignes: LigneTableau[]; }
+export interface TableauDoc { id: string; code: string; parametres: Record<string, string>; luLe: string | null; versionSource: string | null; fige: boolean; figeLe: string | null; sourceModifiee: boolean; donnees: TableauDonnees; }
+export interface DroitsSection { rediger: boolean; soumettre: boolean; integrer: boolean; renvoyer: boolean; reattribuer: boolean; }
+export interface SectionDoc {
+  id: string; ordre: number; numero: string; titre: string; nature: string; obligatoire: boolean; repetition: string; consigne: string | null;
+  noeudId: string | null; redacteurId: string | null; redacteur: string | null; profilRedacteur: string | null; profilLibelle: string;
+  contenu: string | null; statut: string; redigee: boolean; aRelire: boolean; signalement: string | null; modifieLe: string | null;
+  tableaux: TableauDoc[]; droits: DroitsSection;
+}
+export interface ControleDoc { code: string; libelle: string; niveau: 'BLOQUANT' | 'AVERTISSEMENT'; satisfait: boolean; }
+export interface AlerteDoc { sectionId: string; section: string; tableau: string; figeLe: string | null; }
+export interface CommentaireDoc { id: string; sectionId: string | null; auteur: string; casquette: string | null; texte: string; statut: string; evenement: string | null; creeLe: string; }
+export interface DroitsDocument { soumettre: boolean; valider: boolean; retourner: boolean; transmettre: boolean; generer: boolean; reattribuer: boolean; commenter: boolean; }
+export interface DocumentResume { id: string; code: string; typeDocument: string; campagne: number; programmeId: string | null; programme: string | null; phase: string; statut: string; nbSections: number; nbRedigees: number; nbBloquants: number; sourceModifiee: boolean; valideLe: string | null; gabarit: string; }
+export interface DocumentsCampagne { campagne: number; phase: string | null; ouverts: boolean; peutOuvrir: boolean; documents: DocumentResume[]; campagnes: number[]; }
+export interface DocumentVue {
+  id: string; code: string; typeDocument: string; titre: string; campagne: number; programmeId: string | null; programme: string | null;
+  phase: string; phaseCampagne: string | null; statut: string; gabarit: string; soumisLe: string | null; valideLe: string | null; transmisLe: string | null;
+  motif: string | null; sections: SectionDoc[]; controles: ControleDoc[]; alertes: AlerteDoc[]; commentaires: CommentaireDoc[];
+  droits: DroitsDocument; redacteurs: { id: string; nom: string }[]; catalogue: EntreeCatalogue[]; paps: DocumentResume[];
+}
+export interface SectionGabaritVue { id: string; ordre: number; numero: string; titre: string; nature: string; obligatoire: boolean; repetition: string; profilRedacteur: string | null; profilLibelle: string; tableaux: string[]; consigne: string | null; }
+export interface GabaritVue { id: string; code: string; typeDocument: string; version: number; campagneDebut: number; statut: string; activeLe: string | null; sections: SectionGabaritVue[]; }
+export interface GabaritsVue { gabarits: GabaritVue[]; catalogue: EntreeCatalogue[]; peutParametrer: boolean; profils: { code: string; libelle: string }[]; }
+
+// ================================================================ Travail (écrans communs)
+export interface ValidationAttente { module: string; objet: string; code: string; libelle: string; perimetre: string | null; etape: string | null; etat: string | null; depuis: string | null; lien: string; }
+export interface EvenementGar { id: number; horodatage: string; acteur: string; action: string; objetType: string; objetId: string | null; details: string | null; }

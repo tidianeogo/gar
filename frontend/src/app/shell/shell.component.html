@@ -10,11 +10,14 @@
         <div class="groupe">
           <div class="groupe-titre"><span class="num">{{ g.num }}</span>{{ g.titre }}</div>
           @for (l of g.liens; track l.route) {
-            <a [routerLink]="l.route" [class.actif]="actif() === l.route" [attr.aria-current]="actif() === l.route ? 'page' : null" (click)="navOuverte.set(false)">{{ l.libelle }}</a>
+            <a [routerLink]="l.route" [class.actif]="actif() === l.route" [attr.aria-current]="actif() === l.route ? 'page' : null" (click)="navOuverte.set(false)">{{ l.libelle }}@if (l.compteur) { <span class="compteur">{{ l.compteur }}</span> }</a>
           }
         </div>
       }
     </nav>
+    @if (campagne(); as c) {
+      <div class="pied-campagne">Campagne {{ c.exercice }} · {{ c.phase | libelle }}</div>
+    }
     <div class="pied-nav">GAR · gestion axée sur les résultats</div>
   </aside>
 

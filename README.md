@@ -39,7 +39,7 @@ Sur l'écran de connexion, saisir le code d'organisation **demo**, puis un des c
 | `cg` | Contrôle de gestion (CG) | Lecture de tout, référentiels, retour des saisies de performance, contestation |
 | `cep` | Cellule d'études et de planification (CEP) | Saisie des cibles, retour des saisies de performance |
 | `rfim` | RFIM / DAGE | Validation sectorielle du référentiel ministériel, lecture de tout |
-| `dpb` | DGB / Direction de la programmation budgétaire (DPB) | Validation centrale et verrouillage du référentiel, entérinement des cibles, phases de campagne, ouverture et clôture des versions de suivi |
+| `dpb` | DGB / Direction de la programmation budgétaire (DPB) | Phases de campagne, ouverture manuelle des documents, gabarits, réception des DPPD |
 | `bailleur` | Partenaire financier | Lecture seule sur son périmètre |
 | `admin.acces` | Administrateur des accès | Comptes, unités, affectations de rôles |
 | `admin.fonctionnel` | Administrateur fonctionnel | Règles de calcul, niveaux, modèles de phasage, périodes, audit |
@@ -96,47 +96,75 @@ Points clés :
 - **Traçabilité** : journal d'audit chaîné par empreinte SHA-256 (vérification d'intégrité dans l'écran Journal d'audit),
   périodes clôturées figées, contestation par nouvelle version.
 
-## Cadre de performance (cahier des charges GAR V1.1)
+## Spécification de référence
+
+La plateforme suit la **spécification MS GAR v0.2** (SIGIF, 09/12/2026), qui remplace le cahier des charges V1.1 là où ils
+divergent. Les écarts avec la version précédente, les tables de remplacement et les points ouverts sont listés dans la PR #1.
+
+## Cadre de performance
 
 Menu **Cadre de performance** du portail, API `/api/performance` :
 
 | Écran | Contenu |
 |---|---|
-| E-00 Tableau de bord de la performance | État des référentiels, avancement du CMR, appréciation de la version de suivi courante |
-| E-01 Référentiels du CMR | Objectifs généraux et spécifiques, résultats attendus, indicateurs (format, sens, périodicité, poids) ; brouillon › soumis › validé, obsolescence, pas d'auto-validation |
-| E-02 / E-03 CMR | Campagne par exercice (cadre stratégique, versions initiale, actualisée, PLF, LFI), cibles N+1 à N+3 et compléments par action, crédits lus depuis le budget |
-| E-04 Suivi de la performance | Versions V0 à V4 (règles PERF-01 à PERF-14), prévu / réalisé par trimestre, prévisions AE/CP, appréciation Efficacité · Efficience · Cohérence |
+| E-COM-01 Tableau de bord | État des référentiels, avancement du CMR, version de suivi et appréciation de chaque programme, gel du référentiel |
+| E-PERF-01 Référentiels CMR | Objectifs généraux (niveau ministère, rattachés à un axe du PND lu dans le MS Cadrage), objectifs spécifiques, résultats attendus, indicateurs ; validation par le CPROG ; obsolescence |
+| E-PERF-02 / 03 CMR | Campagne par exercice (actualisation du référentiel, versions initiale, actualisée, PLF, LFI), cibles N+1 à N+3 et compléments par action, crédits lus à la source |
+| E-PERF-04 Suivi de la performance | Versions V0 à V4 ouvertes par programme (conditions affichées), prévu / réalisé par trimestre, prévisions AE/CP, appréciation sur deux axes |
+
+**Gel du référentiel selon la phase** (remplace le verrou DGB) : libre en actualisation du référentiel ; correction avec
+motif obligatoire en versions initiale et actualisée ; figé en PLF et LFI.
 
 Ce qui est conservé du socle : l'arbre Programme › Action › Activité et ses pondérations, le suivi de la réalisation
-(phases et jalons pondérés, APP) et le suivi des décaissements (engagé, liquidé, payé, TCB, IEB) avec leur double validation.
-L'exécution budgétaire du suivi de performance (AE engagées, CP consommés, crédits LFI et ouverts) est lue de ces saisies.
+(phases et jalons pondérés, APP) et le suivi des décaissements (engagé, liquidé, payé, TCB, IEB) avec leur double validation,
+regroupés dans le menu **Suivi des projets**.
 
-**Crédits AE / CP.** Chaque ligne budgétaire porte des AE et des CP (initiaux = LFI, révisés = ouverts). Le cadre de
-performance n'en garde aucune copie : il les relit à chaque affichage via l'interface `SourceCredits`
-(aujourd'hui les lignes budgétaires de GAR, demain l'API du micro-service Crédit), au niveau de l'action et consolidés
-au niveau du programme. Dans le CMR, ils s'affichent au-dessus des cibles, alignés sur les exercices N à N+3, en saisie
-comme en consultation. Dans le suivi, les contrôles PERF-02 et PERF-03 portent séparément sur les AE et les CP.
+**Crédits AE / CP.** Le cadre de performance n'en garde aucune copie : il les relit à chaque affichage via `SourceCredits`.
+La programmation N+1 à N+3 et le statut du TBD (tableau budgétaire détaillé) sont lus dans la table
+`source_credits_programmation`, qui tient lieu du MS Crédits en attendant son API.
 
-## Circuits de validation (RACI)
+## Documents du GAR (module Rédaction)
 
-| Processus | Proposition / saisie | Contrôle / consolidation | Validation / décision |
+Menu **Documents du GAR**, API `/api/redaction` :
+
+| Écran | Contenu |
+|---|---|
+| E-DOC-01 Élaboration des PAP | Un PAP par programme et le recueil des PAP de la campagne, avec statut, sections rédigées, contrôles bloquants, alerte « source modifiée » |
+| E-DOC-04 Élaboration du DPPD | Le DPPD du ministère (N+1 à N+3) |
+| E-DOC-02 / 03 Rédaction et validation | Plan, sections en texte enrichi, tableaux du catalogue lus à la source, commentaires, contrôles R-DOC, circuit du document, export PDF et Word |
+| E-ADM-01 Gabarits | Plan type versionné de chaque document (DPB), catalogue des tableaux |
+| E-COM-02 Mes validations | Tout ce qui attend une décision de l'utilisateur, performance et documents confondus |
+| E-COM-03 Historique | Journal des actions du GAR, filtrable |
+
+Les documents s'ouvrent au passage de la campagne en version initiale, se rouvrent en version actualisée si leur source a
+changé, et se verrouillent en LFI (R-DOC-009). Aucun montant ne se saisit dans le texte (R-DOC-004) ; les tableaux sont
+figés à la validation avec leur empreinte (R-DOC-005).
+
+## Circuits de validation
+
+| Circuit | Saisie / proposition | Intermédiaire | Validation |
 |---|---|---|---|
-| Référentiels CMR (PO-PERF-01/02) | CPROG, RACTION (et CEP, CG) | RPROG du programme ou DAGE : validation sectorielle | DGB / DPB : validation centrale, publication, verrouillage de l'exercice |
-| Cibles du PAP (PO-PERF-05) | RACTION : pré-cibles | CPROG : cohérence avec les AE / CP | RPROG : arbitrage (cibles retenues) › DGB / DPB : entérinement |
-| Suivi trimestriel (PO-PERF-06) | DGB / DPB : ouverture et clôture des versions ; RACTION : saisie | CPROG : complétude et écarts | RPROG : validation |
+| CIR-01 Référentiel des programmes | RPROG, RACTION, CEP, CG | — | CPROG |
+| CIR-02 Objectifs généraux | CEP, CG (niveau ministère) | — | CPROG |
+| CIR-03 / 04 Cibles et compléments | RACTION : proposition | RPROG : reprise et soumission | CPROG |
+| CIR-05 Suivi trimestriel | RPROG : ouverture des versions ; RACTION : saisie | — | RPROG (clôture de V4 : CPROG) |
+| CIR-06 Section action | RACTION : rédaction | RPROG : intégration | — |
+| CIR-07 PAP | RPROG | — | CPROG |
+| CIR-08 DPPD | CEP, RPROG | CPROG : intégration | CPROG, puis transmission à la DPB |
+| CIR-09 Recueil des PAP | CPROG : génération (tous les PAP validés) | — | transmission au MS PLF |
+| CIR-10 Gabarits | DPB | — | DPB |
 
-Un acteur ne franchit jamais une étape sur sa propre saisie ni deux étapes consécutives du même circuit.
+Un acteur ne valide jamais sa propre saisie ; un CPROG qui a rédigé une section ne valide pas le document (R-DOC-010).
 
-## Appréciation de la performance (ratios UEMOA)
+## Appréciation de la performance
 
 Paramétrable dans **Paramétrage › Règles de calcul** :
 
 | Axe | Formule | Appréciation |
 |---|---|---|
-| Efficacité | Teff d'un indicateur = réalisé cumulé / cible de la période × 100 (croissant), cible / réalisé × 100 (décroissant), (réalisé − V0) / (cible − V0) × 100 si V0 non nulle ; affiché brut sur l'indicateur ; Teff de l'action = moyenne pondérée des Teff ramenés entre 0 et 100 % (plafond paramétrable) | ≥ 100 % efficace · 80 à 100 % partiellement efficace · < 80 % non efficace |
-| Taux financier | Tfin = crédits consommés / crédits ouverts révisés de l'exercice × 100, en CP (ordonnancements / paiements, base par défaut) et en AE (engagements) | — |
-| Efficience | Indice = Teff / Tfin | ≥ 1 efficient · < 1 non efficient |
-| Cohérence | Δ = Teff − Tfin (points) | \|Δ\| ≤ 10 cohérent · Δ < −15 sur-consommation sans résultat (alerte critique) · Δ > +15 sous-consommation avec bon résultat (alerte de sincérité / trésorerie) · entre 10 et 15 à surveiller |
+| Efficacité | Teff d'un indicateur = réalisé cumulé / cible de la période × 100 (croissant), cible / réalisé × 100 (décroissant) ; Teff de l'action = moyenne pondérée des Teff plafonnés | ≥ 100 % efficace · 80 à 100 % partiellement efficace · < 80 % non efficace |
+| Efficience | Indice = Teff / Tfin, avec Tfin = crédits consommés / crédits ouverts | ≥ 1 efficient · < 1 non efficient |
+| Rythme d'exécution (contexte) | AE engagées / ouvertes, CP consommés / ouverts, Δ = Teff − Tfin | affiché, sans statut |
 
 ## Choix par défaut à valider
 
@@ -159,7 +187,7 @@ Ces options sont actives par défaut, modifiables dans **Paramétrage › Règle
 
 1. Dépôt des pièces directement vers MinIO par URL présignée (pour les gros fichiers) et antivirus.
 2. Application mobile hors ligne pour les constats terrain (photos géolocalisées).
-3. Exports du CMR et des rapports trimestriels de performance (Excel, PDF) ; client de l'API du micro-service Crédit du SIGIF (`SourceCredits`).
+3. Clients des API du MS Crédits (programmation, TBD, CRE-M2121, CRE-T23) et du MS Cadrage (axes du PND, enveloppes) ; RAP ; délégation de saisie.
 4. Sécurité au niveau des lignes PostgreSQL (RLS) en plus du filtrage applicatif ; double authentification pour les rôles d'administration.
 5. Exports (Excel, PDF) et connecteurs vers Metabase ou Superset.
 6. Tests de charge (Gatling) sur le scénario de fin de période à 2000 utilisateurs.

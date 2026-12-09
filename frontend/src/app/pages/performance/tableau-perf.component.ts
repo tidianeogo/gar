@@ -9,7 +9,7 @@ const LIBELLES_REF: Record<string, string> = {
   resultats: 'Résultats attendus', indicateurs: 'Indicateurs'
 };
 
-/** E-00 · Tableau de bord de la performance : référentiels, élaboration du CMR et appréciation de la version de suivi courante. */
+/** E-COM-01 · Tableau de bord de la performance : référentiels, élaboration du CMR et appréciation de la version de suivi de chaque programme. */
 @Component({
   selector: 'gar-tableau-perf',
   standalone: true,
@@ -18,18 +18,19 @@ const LIBELLES_REF: Record<string, string> = {
   <div class="page">
     <div class="entete-page">
       <div>
-        <div class="surtitre"><span class="num">E-00</span>Cadre de performance</div>
+        <div class="surtitre"><span class="num">E-COM-01</span>Cadre de performance</div>
         <h1>Tableau de bord de la performance</h1>
         <div class="barre-degrade"></div>
         @if (tb(); as t) {
           <div class="sous-titre">Campagne CMR {{ t.cmr.campagne.exercice }} · phase <strong>{{ t.cmr.campagne.phase | libelle }}</strong>
-            · suivi {{ t.versions.exercice }} : {{ versionCourante() }}</div>
+            · suivi {{ t.exercice }}</div>
         }
       </div>
     </div>
     @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
 
     @if (tb(); as t) {
+      <div class="message" [class.attention]="t.gel.gel !== 'LIBRE'"><strong>Référentiel {{ t.gel.gel === 'LIBRE' ? 'modifiable' : t.gel.gel === 'CORRECTION' ? 'en correction encadrée' : 'figé' }}</strong> · {{ t.gel.explication }}</div>
       <div class="cadran section">
         <div class="tete"><strong>Référentiels du CMR</strong> <a class="petit" routerLink="/performance/referentiel">Ouvrir</a></div>
         <div class="corps defilement">
@@ -63,22 +64,23 @@ const LIBELLES_REF: Record<string, string> = {
       </div>
 
       <div class="cadran section">
-        <div class="tete"><strong>Suivi de la performance · {{ versionCourante() }}</strong> <a class="petit" routerLink="/performance/suivi">Ouvrir</a></div>
+        <div class="tete"><strong>Suivi de la performance · exercice {{ t.exercice }}</strong> <a class="petit" routerLink="/performance/suivi">Ouvrir</a></div>
         <div class="corps defilement">
           <table class="tableau">
-            <thead><tr><th>Programme</th><th class="num">Actions</th><th class="num">Validées</th><th class="num">Appréciées</th><th class="num">Efficaces</th><th class="num">Efficientes</th><th class="num">Cohérentes</th></tr></thead>
+            <thead><tr><th>Programme</th><th>Version</th><th class="num">Actions</th><th class="num">Validées</th><th class="num">Appréciées</th><th class="num">Efficaces</th><th class="num">Efficientes</th></tr></thead>
             <tbody>
               @for (s of t.suivi; track s.id) {
                 <tr class="cliquable" [routerLink]="['/performance/suivi']" [queryParams]="{ programme: s.id }"><td><strong>{{ s.code }}</strong> {{ s.libelle }}</td>
+                  <td>{{ s.version ? s.version.libelle + (s.version.statut === 'OUVERTE' ? ' (ouverte)' : '') : 'aucune version' }}</td>
                   <td class="num">{{ s.nbActions }}</td><td class="num">{{ s.nbValidees }}</td><td class="num">{{ s.appreciees }}</td>
                   <td class="num"><span class="pastille" [class]="couleur(s.efficaces, s.appreciees)">{{ s.efficaces }}/{{ s.appreciees }}</span></td>
-                  <td class="num"><span class="pastille" [class]="couleur(s.efficientes, s.appreciees)">{{ s.efficientes }}/{{ s.appreciees }}</span></td>
-                  <td class="num"><span class="pastille" [class]="couleur(s.coherentes, s.appreciees)">{{ s.coherentes }}/{{ s.appreciees }}</span></td></tr>
+                  <td class="num"><span class="pastille" [class]="couleur(s.efficientes, s.appreciees)">{{ s.efficientes }}/{{ s.appreciees }}</span></td></tr>
               } @empty { <tr><td colspan="7" class="discret">Aucun programme dans votre périmètre.</td></tr> }
             </tbody>
           </table>
           <p class="petit discret">Une action est appréciée lorsqu'au moins un de ses indicateurs porte un réalisé et une cible sur le trimestre de la version. Sont comptées les actions au vert sur l'axe :
-            efficacité Teff ≥ 100 %, efficience Teff / Tfin ≥ 1, cohérence |Teff − Tfin| ≤ 10 points (seuils paramétrables).</p>
+            efficacité Teff ≥ 100 %, efficience Teff / Tfin ≥ 1 (seuils paramétrables). Le rythme d'exécution (AE engagées, CP consommés) est affiché en contexte dans le suivi, sans être un axe d'appréciation.
+            Chaque programme ouvre ses versions de suivi (V1 à V4) ; la clôture de V4 revient au CPROG.</p>
         </div>
       </div>
     } @else if (!erreur()) { <div class="vide">Chargement…</div> }
@@ -98,10 +100,4 @@ export class TableauPerfComponent {
   libelleRef(k: string) { return LIBELLES_REF[k] ?? k; }
   actifs(c: CompteEtats) { return c.total - c.obsolete; }
   couleur(n: number, total: number) { return total === 0 ? '' : n === total ? 'VERT' : 'ROUGE'; }
-  versionCourante() {
-    const v = this.tb()?.versions;
-    if (!v) return '';
-    const c = v.versions.find(x => x.numero === v.courante);
-    return c ? c.libelle + (c.statut === 'OUVERTE' ? ' (ouverte)' : '') : 'aucune version ouverte';
-  }
 }

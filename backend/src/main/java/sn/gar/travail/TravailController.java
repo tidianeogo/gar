@@ -80,7 +80,7 @@ public class TravailController {
                 if (a.peutValider() && a.etat() != null)
                     l.add(new Validation("PERFORMANCE", "Suivi " + (sp.version() == null ? "" : "V" + sp.version().numero()) + " " + sp.exercice(),
                             a.code(), a.libelle(), "Programme " + p.getCode(), a.etat().prochaineEtape(), a.etat().etat(), a.etat().soumisLe(),
-                            "/performance/suivi/" + p.getId()));
+                            "/performance/suivi?programme=" + p.getId()));
         }
         for (Map<String, Object> m : redaction.validationsEnAttente())
             l.add(new Validation("DOCUMENTS", "SECTION".equals(m.get("type")) ? "Section action" : "Document", (String) m.get("code"),

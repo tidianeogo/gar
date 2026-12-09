@@ -202,7 +202,7 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pastille.VERT { background: var(--ok-fond); color: var(--ok); }
 .pastille.ROUGE { background: var(--critique-fond); color: var(--critique); }
 .pastille.ORANGE { background: var(--vigilance-fond); color: var(--vigilance); }
-.pastille.CONTROLE, .pastille.ARBITRE, .pastille.VALIDE_SECTORIEL { background: var(--verifier-fond); color: var(--verifier); }
+.pastille.PROPOSE, .pastille.VALIDE_SECTORIEL { background: var(--verifier-fond); color: var(--verifier); }
 .pastille.OBSOLETE { background: var(--neutre-fond); color: var(--encre-4); }
 .arbre-perf { list-style: none; margin: 0; padding: 0; }
 .arbre-perf ul { list-style: none; margin: 0 0 0 22px; padding: 0 0 0 14px; border-left: 1px solid var(--filet); }
@@ -228,3 +228,38 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 .credits-cmr td { background: var(--surface); font-size: 12.5px; }
 .credits-cmr tr.programme td { font-style: italic; }
 .credits-cmr tr:last-child td { border-bottom: 2px solid var(--filet-fort); }
+
+/* ---------------------------------------------------------------- rédaction des documents (E-DOC) */
+.pastille.INTEGREE, .pastille.TRANSMIS, .pastille.VERROUILLE, .pastille.ACTIVE { background: var(--ok-fond); color: var(--ok); }
+.pastille.NON_COMMENCEE, .pastille.RETIRE { background: var(--neutre-fond); color: var(--encre-4); }
+.redaction { display: grid; grid-template-columns: 260px minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+@media (max-width: 1600px) { .redaction { grid-template-columns: 240px minmax(0, 1fr); } .redaction .volet { grid-column: 2; } }
+.tableau-doc table { min-width: 640px; }
+@media (max-width: 800px) { .redaction { grid-template-columns: 1fr; } }
+.plan { border: 1px solid var(--filet); position: sticky; top: 12px; max-height: 85vh; overflow-y: auto; }
+.plan button { display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--filet); padding: 9px 12px; cursor: pointer; font-family: var(--texte); font-size: 13px; color: var(--encre-2); }
+.plan button.actif { background: var(--surface); color: var(--encre); font-weight: 700; border-left: 3px solid var(--orange-marque); }
+.plan .etat { display: block; margin-top: 3px; font-size: 11px; color: var(--encre-4); }
+.consigne { background: var(--surface); padding: 10px 14px; font-size: 13px; color: var(--encre-3); margin-bottom: 12px; border-left: 3px solid var(--jaune-marque); }
+.barre-outils { display: flex; gap: 4px; border: 1px solid var(--filet); border-bottom: none; padding: 4px; background: var(--surface); }
+.barre-outils button { background: #fff; border: 1px solid var(--filet); min-width: 30px; padding: 3px 8px; cursor: pointer; font-size: 13px; }
+.editeur { min-height: 220px; border: 1px solid var(--filet-fort); padding: 14px 16px; background: #fff; line-height: 1.55; outline: none; }
+.editeur:focus { border-color: var(--orange-marque); }
+.editeur.lecture { background: var(--surface); border-color: var(--filet); min-height: 60px; }
+.tableau-doc { margin: 14px 0; border: 1px solid var(--filet); }
+.tableau-doc .tete-tab { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; background: var(--surface); font-size: 13px; }
+.tableau-doc table { font-size: 12px; }
+.tableau-doc tr.n0 td { font-weight: 700; background: var(--surface-2); }
+.tableau-doc tr.n1 td:first-child { padding-left: 18px; }
+.tableau-doc tr.n2 td:first-child { padding-left: 32px; }
+.volet .bloc { border: 1px solid var(--filet); padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
+.volet .bloc h4 { margin-bottom: 8px; font-size: 15px; }
+.controle { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+.controle .marque { font-weight: 700; width: 14px; }
+.controle.ok .marque { color: var(--ok); }
+.controle.ko.BLOQUANT .marque { color: var(--critique); }
+.controle.ko.AVERTISSEMENT .marque { color: var(--vigilance); }
+.commentaire { border-top: 1px solid var(--filet); padding: 6px 0; }
+.commentaire.TRAITE { opacity: .6; }
+.nav .pied-campagne { padding: 10px 20px; font-size: 12px; color: rgba(255,255,255,.75); border-top: 1px solid rgba(255,255,255,.12); }
+.nav .compteur { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 9px; background: var(--orange-marque); color: #fff; font-size: 11px; text-align: center; }

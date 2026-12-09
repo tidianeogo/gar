@@ -8,7 +8,7 @@ import { LibellePipe, MontantPipe } from '../../shared/format.pipes';
 
 const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', 'PERIODICITE_COLLECTE', 'RESPONSABLE_COLLECTE'];
 
-/** E-02 · Synthèse de l'élaboration du CMR (ministère) et E-03 · CMR d'un programme, par action. */
+/** E-PERF-02 · Synthèse de l'élaboration du CMR (ministère) et E-PERF-03 · CMR d'un programme, par action (CIR-03 / CIR-04). */
 @Component({
   selector: 'gar-cmr',
   standalone: true,
@@ -18,7 +18,7 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
     <div class="entete-page">
       <div>
         @if (prog()) { <div class="ariane"><a routerLink="/performance/cmr">CMR du ministère</a><span class="sep"></span><span>Programme {{ prog()!.code }}</span></div> }
-        <div class="surtitre"><span class="num">{{ prog() ? 'E-03' : 'E-02' }}</span>Cadre de mesure des résultats · campagne {{ campagne() }}</div>
+        <div class="surtitre"><span class="num">{{ prog() ? 'E-PERF-03' : 'E-PERF-02' }}</span>Cadre de mesure des résultats · campagne {{ campagne() }}</div>
         <h1>{{ prog() ? prog()!.code + ' · ' + prog()!.libelle : 'CMR du ministère' }}</h1>
         <div class="barre-degrade"></div>
         @if (phase(); as c) {
@@ -40,7 +40,7 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
     @if (message()) { <div class="message succes">{{ message() }}</div> }
     @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
 
-    <!-- ===================================================== E-02 -->
+    <!-- E-PERF-02 -->
     @if (!prog() && synthese(); as s) {
       @if (!s.programmes.length) { <div class="vide">Aucun programme dans votre périmètre.</div> }
       @for (p of s.programmes; track p.id) {
@@ -69,7 +69,7 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
       }
     }
 
-    <!-- ===================================================== E-03 -->
+    <!-- E-PERF-03 -->
     @if (prog(); as p) {
       <div class="panneau-credits section">
         <strong>Crédits planifiés du programme</strong> (source : {{ p.sourceCredits }}, lus le {{ p.creditsLusLe | date:'d MMM y à HH:mm' }}, jamais recopiés) :
@@ -134,16 +134,16 @@ const TYPES = ['AXE_PND', 'MODE_CALCUL', 'METHODE_COLLECTE', 'SOURCE_DONNEES', '
             <div class="actions" style="margin-top:12px;flex-wrap:wrap">
               @if (p.campagne.saisieOuverte && ciblesModifiables(a)) {
                 @if (edition() === a.id + ':CIBLES') {
-                  <button class="btn" (click)="enregistrerCibles(a)">{{ a.droits.arbitrerCibles ? "Enregistrer l'arbitrage" : titulaire(a) ? 'Enregistrer les cibles' : 'Enregistrer mes propositions' }}</button>
+                  <button class="btn" (click)="enregistrerCibles(a)">{{ a.droits.reprendreCibles ? 'Enregistrer les cibles reprises' : titulaire(a) ? 'Enregistrer les cibles' : 'Enregistrer mes propositions' }}</button>
                   <button class="btn secondaire" (click)="edition.set(null)">Annuler</button>
-                } @else { <button class="btn secondaire" (click)="editerCibles(a)">{{ a.droits.arbitrerCibles ? 'Arbitrer les cibles' : titulaire(a) ? 'Saisir les cibles' : 'Proposer des cibles' }}</button> }
+                } @else { <button class="btn secondaire" (click)="editerCibles(a)">{{ a.droits.reprendreCibles ? 'Reprendre les cibles proposées' : titulaire(a) ? 'Saisir les cibles' : 'Proposer des cibles' }}</button> }
               }
-              @if (a.droits.soumettreCibles && a.cibles.etat === 'BROUILLON' && p.campagne.saisieOuverte) { <button class="btn" (click)="transition(a, 'CIBLES', 'soumettre')">Soumettre les cibles (contrôle du CPROG)</button> }
+              @if (a.droits.soumettreCibles && a.cibles.etat === 'BROUILLON' && p.campagne.saisieOuverte) { <button class="btn" (click)="transition(a, 'CIBLES', 'soumettre')">{{ titulaire(a) ? 'Soumettre les cibles au CPROG' : 'Proposer les cibles au RPROG' }}</button> }
               @if (a.droits.validerCibles && a.cibles.prochaineEtape) {
                 <button class="btn ok" (click)="transition(a, 'CIBLES', 'valider')">{{ a.cibles.prochaineEtape }}</button>
                 <button class="btn secondaire" (click)="motif(a, 'CIBLES', 'rejeter')">Rejeter</button>
               }
-              @if (a.droits.saisirComplements && a.complements.etat === 'BROUILLON' && p.campagne.saisieOuverte) { <button class="btn secondaire" (click)="transition(a, 'COMPLEMENTS', 'soumettre')">Soumettre les compléments au RPROG</button> }
+              @if (a.droits.saisirComplements && a.complements.etat === 'BROUILLON' && p.campagne.saisieOuverte) { <button class="btn secondaire" (click)="transition(a, 'COMPLEMENTS', 'soumettre')">Soumettre les compléments</button> }
               @if (a.droits.validerComplements && a.complements.prochaineEtape) {
                 <button class="btn ok" (click)="transition(a, 'COMPLEMENTS', 'valider')">Valider les compléments</button>
                 <button class="btn secondaire" (click)="motif(a, 'COMPLEMENTS', 'rejeter')">Rejeter</button>
@@ -238,13 +238,13 @@ export class CmrComponent {
     this.edition.set(a.id + ':CIBLES');
   }
 
-  /** Cibles retenues : préparation en brouillon (CEP, RPROG) ou arbitrage du RPROG après contrôle du CPROG. */
-  titulaire(a: ActionCmr) { return a.droits.arbitrerCibles || (a.droits.saisirCibles && a.cibles.etat === 'BROUILLON'); }
-  ciblesModifiables(a: ActionCmr) { return a.droits.arbitrerCibles || (a.cibles.etat === 'BROUILLON' && (a.droits.saisirCibles || a.droits.proposerCibles)); }
+  /** CIR-03 : le RACTION propose (PROPOSE), le RPROG reprend et soumet (SOUMIS), le CPROG valide. */
+  titulaire(a: ActionCmr) { return a.droits.reprendreCibles || (a.droits.saisirCibles && a.cibles.etat === 'BROUILLON'); }
+  ciblesModifiables(a: ActionCmr) { return a.droits.reprendreCibles || (a.cibles.etat === 'BROUILLON' && (a.droits.saisirCibles || a.droits.proposerCibles)); }
 
   enregistrerCibles(a: ActionCmr) {
     const lignes = Object.entries(this.brouillon).map(([indicateurId, v]) => ({ indicateurId, ...v }));
-    this.api.perfCibles(a.id, this.campagne(), lignes).subscribe({ next: () => { this.edition.set(null); this.ok(a.droits.arbitrerCibles ? 'Arbitrage enregistré' : 'Cibles enregistrées en brouillon'); }, error: e => this.erreur.set(messageErreur(e)) });
+    this.api.perfCibles(a.id, this.campagne(), lignes).subscribe({ next: () => { this.edition.set(null); this.ok(a.droits.reprendreCibles ? 'Cibles reprises enregistrées' : 'Cibles enregistrées en brouillon'); }, error: e => this.erreur.set(messageErreur(e)) });
   }
 
   nbComplements(i: IndicateurCmr) { return Object.keys(i.complements ?? {}).length; }
