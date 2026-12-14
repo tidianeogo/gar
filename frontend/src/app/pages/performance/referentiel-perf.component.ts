@@ -5,6 +5,10 @@ import { ApiService, messageErreur } from '../../core/api.service';
 import { ActionRef, ElementRef, ProgrammeRef, ReferentielPerf } from '../../core/modeles';
 import { LibellePipe } from '../../shared/format.pipes';
 import { Observable } from 'rxjs';
+import { ExplorateurComponent, NoeudExplo } from '../../shared/explorateur.component';
+
+type Sigle = 'OG' | 'OS' | 'RA' | 'IND';
+interface DonneeRef { genre: 'element' | 'programme' | 'action' | 'groupe'; type?: TypeRef; e?: ElementRef; sigle?: Sigle; p?: ProgrammeRef; a?: ActionRef; detail?: string; }
 
 type TypeRef = 'objectifs' | 'resultats' | 'indicateurs';
 interface Formulaire {
@@ -14,11 +18,13 @@ interface Formulaire {
   periodiciteMesure?: string; poids?: number; axePnd?: string; motifCorrection?: string;
 }
 
+const LIBELLES_ETAT: Record<string, string> = { BROUILLON: 'Brouillon', SOUMIS: 'Soumis', VALIDE: 'Validé', NOMBRE: 'nombre', POURCENTAGE: '%', DATE: 'date' };
+
 /** E-PERF-01 · Référentiels CMR : objectif général › programme › objectif spécifique › action › résultat attendu › indicateur. */
 @Component({
   selector: 'gar-referentiel-perf',
   standalone: true,
-  imports: [FormsModule, LibellePipe, NgTemplateOutlet],
+  imports: [FormsModule, LibellePipe, NgTemplateOutlet, ExplorateurComponent],
   template: `
   <div class="page">
     <div class="entete-page">
@@ -29,7 +35,11 @@ interface Formulaire {
         <div class="sous-titre">Objectifs, résultats attendus et indicateurs pondérés. Aucun élément n'est supprimé : il est rendu obsolète avec sa dernière année de validité.</div>
       </div>
       <div class="actions">
-        <label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" style="width:auto" [(ngModel)]="voirObsoletes"> Voir les obsolètes</label>
+        <label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" style="width:auto" [ngModel]="voirObsoletes()" (ngModelChange)="voirObsoletes.set($event)"> Voir les obsolètes</label>
+        <div class="bascule-vue" role="group" aria-label="Présentation">
+          <button type="button" class="btn petit" [class.secondaire]="vue() !== 'explorer'" (click)="vue.set('explorer')">Explorer</button>
+          <button type="button" class="btn petit" [class.secondaire]="vue() !== 'ensemble'" (click)="vue.set('ensemble')">Vue d'ensemble</button>
+        </div>
         @if (ref()?.droitsMinistere?.ecrire && !fige()) { <button class="btn" (click)="nouvelObjectif('GENERAL')">Objectif général</button> }
       </div>
     </div>
@@ -40,7 +50,34 @@ interface Formulaire {
     @if (message()) { <div class="message succes">{{ message() }}</div> }
     @if (erreur()) { <div class="message erreur">{{ erreur() }}</div> }
 
-    @if (ref(); as r) {
+    @if (ref() && vue() === 'explorer') {
+      <gar-explorateur [racine]="arbre()" cleUrl="n">
+        <ng-template #detail let-n>
+          @if (donnee(n); as d) {
+            @if (d.genre === 'element') {
+              @if (d.detail) { <p class="discret" style="margin:0 0 6px">{{ d.detail }}</p> }
+              @if (d.e!.motif && d.e!.etat === 'BROUILLON') { <p class="discret" style="margin:0 0 6px">Renvoyé : « {{ d.e!.motif }} »</p> }
+              <div class="outils-niveau"><ng-container *ngTemplateOutlet="outils; context: { $implicit: d.e, type: d.type }" /></div>
+            }
+            @if (d.genre === 'groupe' && ref()!.droitsMinistere.ecrire && !fige()) {
+              <div class="outils-niveau"><button class="btn petit secondaire" (click)="nouvelObjectif('GENERAL')">+ Objectif général</button></div>
+            }
+            @if (d.genre === 'programme' && ecrireProgramme(d.p!) && !fige()) {
+              <div class="outils-niveau"><button class="btn petit secondaire" (click)="nouvelObjectif('SPECIFIQUE', d.p)">+ Objectif spécifique</button></div>
+            }
+            @if (d.genre === 'action' && d.p && ecrireProgramme(d.p) && !fige()) {
+              <div class="outils-niveau"><button class="btn petit secondaire" (click)="nouveauResultat(d.a!)">+ Résultat attendu</button></div>
+            }
+          }
+        </ng-template>
+        <ng-template #feuille let-n>
+          <div class="fin-niveau discret">@if (donnee(n)?.sigle === 'IND') { Un indicateur est le dernier niveau de la chaîne de performance. } @else { Aucun sous-élément pour l'instant. }
+            <strong>Échap</strong> pour remonter.</div>
+        </ng-template>
+      </gar-explorateur>
+    }
+
+    @if (ref(); as r) { @if (vue() === 'ensemble') {
       <div class="section">
         <h3>Objectifs généraux du ministère {{ r.codeMinistere }}</h3>
         <p class="petit discret">Axes du PND lus à la source : {{ r.sourceCadrage }}.</p>
@@ -97,18 +134,23 @@ interface Formulaire {
           </div>
         </div>
       }
-    }
+    } }
   </div>
 
   <ng-template #ligne let-e let-type="type" let-sigle="sigle" let-detail="detail">
-    @if (voirObsoletes || e.statut !== 'OBSOLETE') {
+    @if (voirObsoletes() || e.statut !== 'OBSOLETE') {
     <div class="ligne-perf" [class.obsolete]="e.statut === 'OBSOLETE'">
       <span class="type-perf">{{ sigle }}</span>
       <span class="code">{{ e.code }}</span>
       <span class="lib">{{ e.libelle }}@if (detail) { <br><small class="discret">{{ detail }}</small> }
         @if (e.motif && e.etat === 'BROUILLON') { <br><small class="discret">Renvoyé : « {{ e.motif }} »</small> }</span>
       <span class="pastille" [class]="e.statut === 'OBSOLETE' ? 'OBSOLETE' : e.etat">{{ e.statut === 'OBSOLETE' ? 'Obsolète après ' + e.anneeFinValidite : (e.etat | libelle) }}</span>
-      <span class="outils">
+      <span class="outils"><ng-container *ngTemplateOutlet="outils; context: { $implicit: e, type: type }" /></span>
+    </div>
+    }
+  </ng-template>
+
+  <ng-template #outils let-e let-type="type">
         @if (e.statut !== 'OBSOLETE' && !fige()) {
           @if (e.droits.ecrire && (e.etat === 'BROUILLON' || e.etat === 'VALIDE')) { <button class="btn petit lien" (click)="editer(type, e)">Éditer</button> }
           @if (e.droits.ecrire && e.etat === 'BROUILLON') { <button class="btn petit secondaire" (click)="transition(type, e, 'soumettre')">Soumettre</button> }
@@ -121,9 +163,6 @@ interface Formulaire {
           @if (type === 'resultats' && e.droits.ecrire) { <button class="btn petit lien" (click)="nouvelIndicateur(e)">+ Indicateur</button> }
           @if (e.droits.ecrire) { <button class="btn petit lien" (click)="obsolete(type, e)">Rendre obsolète</button> }
         } @else if (e.droits.ecrire && !fige()) { <button class="btn petit lien" (click)="transition(type, e, 'reactiver')">Réactiver</button> }
-      </span>
-    </div>
-    }
   </ng-template>
 
   @if (form(); as f) {
@@ -165,7 +204,13 @@ interface Formulaire {
         <div class="actions" style="margin-top:16px"><button class="btn" (click)="enregistrer(f)">Enregistrer en brouillon</button><button class="btn secondaire" (click)="form.set(null)">Annuler</button></div>
       </div>
     </div>
-  }`
+  }`,
+  styles: [`
+    .bascule-vue { display: inline-flex; gap: 0; }
+    .bascule-vue .btn + .btn { margin-left: -1px; }
+    .outils-niveau { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 4px; border-top: 1px solid var(--filet); margin-top: 8px; }
+    .fin-niveau { margin-top: 14px; padding: 14px 16px; border: 1px dashed var(--filet-fort); background: var(--surface); font-size: 14px; }
+  `]
 })
 export class ReferentielPerfComponent {
   private api = inject(ApiService);
@@ -173,7 +218,48 @@ export class ReferentielPerfComponent {
   erreur = signal<string | null>(null);
   message = signal<string | null>(null);
   form = signal<Formulaire | null>(null);
-  voirObsoletes = false;
+  voirObsoletes = signal(false);
+  vue = signal<'explorer' | 'ensemble'>('explorer');
+
+  /** Chaîne de performance en table des matières : OG du ministère, puis programme › OS › action › RA › indicateur. */
+  arbre = computed<NoeudExplo>(() => {
+    const r = this.ref();
+    const voir = this.voirObsoletes();
+    const garde = (e: ElementRef) => voir || e.statut !== 'OBSOLETE';
+    const el = (type: TypeRef, sigle: Sigle, e: ElementRef, enfants: NoeudExplo[] | undefined, sousTitre: string, detail?: string): NoeudExplo => ({
+      id: e.id, code: e.code, titre: e.libelle, sousTitre: detail ? sousTitre + ' · ' + detail : sousTitre, attenue: e.statut === 'OBSOLETE',
+      pastille: e.statut === 'OBSOLETE' ? { classe: 'OBSOLETE', libelle: 'Obsolète après ' + e.anneeFinValidite } : { classe: e.etat, libelle: LIBELLES_ETAT[e.etat] ?? e.etat },
+      nbEnfants: enfants?.length ?? 0, enfants: enfants ?? [], donnee: { genre: 'element', type, e, sigle, detail } as DonneeRef,
+    });
+    if (!r) return { id: 'ref', titre: 'Référentiels CMR', nbEnfants: 0, enfants: [] };
+    const indicateurs = (raId: string) => r.indicateurs.filter(i => i.parentId === raId && garde(i)).map(i =>
+      el('indicateurs', 'IND', i, [], 'Indicateur', `${i.details['unite'] || LIBELLES_ETAT[i.details['format']] || i.details['format']} · poids ${i.details['poids']}`));
+    const resultats = (aId: string) => r.resultats.filter(x => x.parentId === aId && garde(x)).map(x => el('resultats', 'RA', x, indicateurs(x.id), 'Résultat attendu'));
+    const action = (p: ProgrammeRef, a: ActionRef): NoeudExplo => {
+      const enf = resultats(a.id);
+      return { id: a.id, code: a.code, titre: a.libelle, sousTitre: 'Action', nbEnfants: enf.length, enfants: enf, donnee: { genre: 'action', p, a } as DonneeRef };
+    };
+    const og = r.objectifs.filter(o => o.type === 'GENERAL' && garde(o)).map(o =>
+      el('objectifs', 'OG', o, [], 'Objectif général', o.details['axePnd'] ? 'axe PND ' + o.details['axePnd'] : 'axe du PND non renseigné'));
+    const programmes = r.programmes.map(p => {
+      const os = this.specifiques(p.id).filter(garde).map(o => {
+        const acts = this.actionsDe(p, o.id).map(a => action(p, a));
+        return el('objectifs', 'OS', o, acts, 'Objectif spécifique', 'contribue à ' + this.codeObjectif(o.details['objectifGeneralId']));
+      });
+      const libres = this.actionsSansObjectif(p);
+      const enf = [...os];
+      if (libres.length) enf.push({ id: 'libres-' + p.id, titre: 'Actions non rattachées à un objectif spécifique', sousTitre: 'À rattacher', nbEnfants: libres.length,
+        enfants: libres.map(a => action(p, a)), donnee: { genre: 'groupe' } as DonneeRef });
+      return { id: p.id, code: p.code, titre: p.libelle, sousTitre: 'Programme', nbEnfants: enf.length, enfants: enf, donnee: { genre: 'programme', p } as DonneeRef } as NoeudExplo;
+    });
+    const groupeOg: NoeudExplo = { id: 'og', titre: 'Objectifs généraux du ministère ' + r.codeMinistere, sousTitre: 'Rattachés aux axes du PND (' + r.sourceCadrage + ')',
+      description: 'Objectifs portés au niveau du ministère, saisis par la CEP ou le contrôle de gestion et validés par le CPROG.',
+      nbEnfants: og.length, enfants: og, donnee: { genre: 'groupe' } as DonneeRef };
+    return { id: 'ref', titre: 'Référentiels CMR', description: "Choisissez les objectifs généraux du ministère ou un programme, puis descendez jusqu'aux indicateurs.",
+      nbEnfants: programmes.length + 1, enfants: [groupeOg, ...programmes] };
+  });
+
+  donnee(n: NoeudExplo) { return n.donnee as DonneeRef | undefined; }
 
   fige = computed(() => this.ref()?.gel.gel === 'FIGE');
   correction = computed(() => this.ref()?.gel.gel === 'CORRECTION');

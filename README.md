@@ -140,6 +140,15 @@ Les documents s'ouvrent au passage de la campagne en version initiale, se rouvre
 changé, et se verrouillent en LFI (R-DOC-009). Aucun montant ne se saisit dans le texte (R-DOC-004) ; les tableaux sont
 figés à la validation avec leur empreinte (R-DOC-005).
 
+## Navigation dans les arbres
+
+Les pages qui présentent une table des matières ou un arbre (arbre des résultats, référentiels CMR, sommaire des PAP, du
+DPPD et du recueil) utilisent le même explorateur (`shared/explorateur.component.ts`) : on descend d'un niveau à la fois,
+on remonte par le bouton « Remonter », le fil d'Ariane, le bouton Précédent du navigateur ou le clavier (Entrée ou → pour
+descendre, Échap ou ← pour remonter, ↑ ↓ pour parcourir). Chaque sous-élément affiche le nombre de ses sous-éléments.
+Sur l'arbre et les référentiels, le niveau ouvert est porté par l'adresse (`?n=…`) : un lien ou un rechargement rouvre le même niveau. Ces deux
+pages gardent une « Vue d'ensemble » qui montre tout l'arbre déplié.
+
 ## Circuits de validation
 
 | Circuit | Saisie / proposition | Intermédiaire | Validation |
