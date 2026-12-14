@@ -1,10 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService, messageErreur } from '../../core/api.service';
 import { DocumentVue, EntreeCatalogue, SectionDoc } from '../../core/modeles';
 import { LibellePipe } from '../../shared/format.pipes';
+import { ExplorateurComponent, NoeudExplo } from '../../shared/explorateur.component';
+
+const LIBELLES_SECTION: Record<string, string> = { NON_COMMENCEE: 'Non commencée', BROUILLON: 'Brouillon', SOUMISE: 'Soumise', INTEGREE: 'Intégrée' };
 
 /**
  * E-DOC-02 · Rédaction d'un document (PAP, DPPD, recueil) : plan, sections, tableaux du catalogue, commentaires, contrôles.
@@ -14,7 +17,7 @@ import { LibellePipe } from '../../shared/format.pipes';
 @Component({
   selector: 'gar-document',
   standalone: true,
-  imports: [FormsModule, RouterLink, LibellePipe, DatePipe],
+  imports: [FormsModule, RouterLink, LibellePipe, DatePipe, ExplorateurComponent],
   template: `
   <div class="page">
     @if (doc(); as d) {
@@ -46,15 +49,9 @@ import { LibellePipe } from '../../shared/format.pipes';
 
       <div class="redaction">
         <!-- plan -->
-        <nav class="plan" aria-label="Plan du document">
-          @for (s of d.sections; track s.id) {
-            <button [class.actif]="s.id === sectionId()" (click)="choisir(s)">
-              {{ s.numero }}. {{ s.titre }}
-              <span class="etat"><span class="pastille" [class]="s.statut" style="font-size:10px;padding:0 6px">{{ s.statut | libelle }}</span>
-                {{ s.redacteur ?? s.profilLibelle }}@if (s.aRelire) { · <strong style="color:var(--vigilance)">à relire</strong> }</span>
-            </button>
-          }
-        </nav>
+        <div class="plan-explo">
+          <gar-explorateur #plan [racine]="sommaire()" [compact]="true" modeFeuille="selectionner" [selection]="sectionId()" (choisi)="choisirNoeud($event)" />
+        </div>
 
         <!-- section courante -->
         <div>
@@ -206,6 +203,52 @@ export class DocumentComponent {
   private editeur?: ElementRef<HTMLDivElement>;
   private contenuAInjecter: string | null = null;
   private id = '';
+  private plan = viewChild<ExplorateurComponent>('plan');
+
+  /**
+   * Sommaire en table des matières : les sections répétées (4.1, 4.2… une par action ou par programme) sont regroupées
+   * sous leur chapitre, dans lequel on descend ; les autres sections s'ouvrent directement.
+   */
+  sommaire = computed<NoeudExplo>(() => {
+    const d = this.doc();
+    const racine: NoeudExplo = { id: 'sommaire', titre: 'Sommaire', nbEnfants: 0, enfants: [] };
+    if (!d) return racine;
+    const feuille = (s: SectionDoc, titre = s.titre): NoeudExplo => ({
+      id: s.id, code: s.numero, titre, nbEnfants: 0, enfants: [], donnee: s,
+      sousTitre: (s.redacteur ?? s.profilLibelle) + (s.aRelire ? ' · à relire' : ''),
+      pastille: { classe: s.statut, libelle: LIBELLES_SECTION[s.statut] ?? s.statut },
+    });
+    const enfants: NoeudExplo[] = [];
+    const groupes = new Map<string, NoeudExplo>();
+    for (const s of d.sections) {
+      const chapitre = s.numero.includes('.') ? s.numero.split('.')[0] : null;
+      if (!chapitre) { enfants.push(feuille(s)); continue; }
+      const [tete, ...reste] = s.titre.split(' — ');
+      let g = groupes.get(chapitre);
+      if (!g) {
+        const chapeau = enfants.find(x => x.code === chapitre);
+        g = { id: 'chapitre-' + chapitre, code: chapitre, titre: chapeau?.titre ?? tete, nbEnfants: 0, enfants: chapeau ? [{ ...chapeau, titre: 'Introduction du chapitre' }] : [] };
+        if (chapeau) enfants.splice(enfants.indexOf(chapeau), 1, g); else enfants.push(g);
+        groupes.set(chapitre, g);
+      }
+      g.enfants!.push(feuille(s, reste.length ? reste.join(' — ') : s.titre));
+    }
+    for (const g of groupes.values()) {
+      g.nbEnfants = g.enfants!.length;
+      const faites = g.enfants!.filter(x => ['INTEGREE', 'SOUMISE'].includes((x.donnee as SectionDoc).statut)).length;
+      g.sousTitre = `${faites}/${g.nbEnfants} soumises ou intégrées`;
+    }
+    return { ...racine, nbEnfants: enfants.length, enfants };
+  });
+
+  choisirNoeud(n: NoeudExplo) { const s = n.donnee as SectionDoc | undefined; if (s) this.choisir(s); }
+
+  /** Ouvre dans le sommaire le chapitre qui contient la section choisie. */
+  private ouvrirChapitre(s: SectionDoc) {
+    const g = this.sommaire().enfants?.find(x => x.enfants?.some(e => e.id === s.id));
+    const p = this.plan();
+    if (p) setTimeout(() => p.aller(g ? [g.id] : []));
+  }
 
   doc = signal<DocumentVue | null>(null);
   sectionId = signal<string | null>(null);
@@ -230,7 +273,7 @@ export class DocumentComponent {
       next: d => {
         this.doc.set(d);
         const s = (garderSection && d.sections.find(x => x.id === this.sectionId())) || d.sections.find(x => x.droits.rediger) || d.sections[0];
-        if (s && s.id !== this.sectionId()) this.choisir(s, false);
+        if (s && s.id !== this.sectionId()) { this.choisir(s, false); this.ouvrirChapitre(s); }
         else if (s && !this.modifie()) this.injecter(s);
       },
       error: e => this.erreur.set(messageErreur(e))

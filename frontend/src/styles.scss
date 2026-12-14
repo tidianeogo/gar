@@ -237,6 +237,7 @@ table.tableau { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tableau-doc table { min-width: 640px; }
 @media (max-width: 800px) { .redaction { grid-template-columns: 1fr; } }
 .plan { border: 1px solid var(--filet); position: sticky; top: 12px; max-height: 85vh; overflow-y: auto; }
+.plan-explo { position: sticky; top: 12px; max-height: 88vh; overflow-y: auto; }
 .plan button { display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--filet); padding: 9px 12px; cursor: pointer; font-family: var(--texte); font-size: 13px; color: var(--encre-2); }
 .plan button.actif { background: var(--surface); color: var(--encre); font-weight: 700; border-left: 3px solid var(--orange-marque); }
 .plan .etat { display: block; margin-top: 3px; font-size: 11px; color: var(--encre-4); }
