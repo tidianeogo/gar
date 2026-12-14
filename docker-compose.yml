@@ -5,6 +5,7 @@
 
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: gar
@@ -20,6 +21,7 @@ services:
       retries: 20
 
   keycloak:
+    restart: unless-stopped
     image: quay.io/keycloak/keycloak:25.0.6
     command: ["start-dev", "--import-realm", "--http-port=8080"]
     environment:
@@ -44,6 +46,7 @@ services:
   # Stockage objet compatible S3 (les images MinIO ne sont plus publiées sur Docker Hub).
   # Le backend utilise le SDK S3 de MinIO, compatible avec tout stockage S3 (MinIO, SeaweedFS, AWS S3…).
   stockage:
+    restart: unless-stopped
     image: chrislusf/seaweedfs:4.55
     command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=64", "-volume.max=100", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
     volumes:
@@ -73,9 +76,10 @@ services:
       postgres: { condition: service_healthy }
       keycloak: { condition: service_started }
       stockage: { condition: service_started }
-    restart: on-failure
+    restart: unless-stopped
 
   frontend:
+    restart: unless-stopped
     build: ./frontend
     environment:
       GAR_API_URL: ${GAR_URL_PUBLIQUE:-http://${GAR_HOTE:-localhost}:${GAR_PORT_API:-18080}}
